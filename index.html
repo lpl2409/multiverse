@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Multiverse Web Game</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="game-container">
+    <header class="hud">
+      <div class="hud-item">Điểm: <span id="score">0</span></div>
+      <div class="hud-controls">
+        <button id="pauseBtn" type="button">Tạm dừng</button>
+        <button id="restartBtn" type="button">Chơi lại</button>
+      </div>
+    </header>
+
+    <div class="canvas-wrapper">
+      <canvas id="gameCanvas" width="800" height="500"></canvas>
+
+      <div id="overlay" class="overlay">
+        <h1 id="overlayTitle">Multiverse Game</h1>
+        <p id="overlayMessage">Dùng phím mũi tên hoặc WASD để di chuyển</p>
+        <button id="startBtn" type="button">Bắt đầu</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
