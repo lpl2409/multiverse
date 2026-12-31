@@ -2,29 +2,294 @@
 <html lang="vi">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Multiverse Web Game</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Multiverse Pixel Battle — Đa Vũ Trụ</title>
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
-  <div class="game-container">
-    <header class="hud">
-      <div class="hud-item">Điểm: <span id="score">0</span></div>
-      <div class="hud-controls">
-        <button id="pauseBtn" type="button">Tạm dừng</button>
-        <button id="restartBtn" type="button">Chơi lại</button>
+  <div class="app-shell">
+    <!-- Thanh trạng thái trên cùng khi đang trong trận -->
+    <header id="battleHud" class="battle-hud hidden" aria-live="polite">
+      <div class="hud-fighter hud-p1">
+        <div class="hud-meta">
+          <span id="hudP1Name" class="hud-name">P1</span>
+          <span id="hudP1Tag" class="hud-tag">1P</span>
+        </div>
+        <div class="bar-frame">
+          <div id="hudP1Hp" class="bar-fill bar-hp" style="width: 100%"></div>
+        </div>
+        <div class="bar-frame bar-frame-sm">
+          <div id="hudP1Mp" class="bar-fill bar-mp" style="width: 100%"></div>
+        </div>
+      </div>
+
+      <div class="hud-center">
+        <div id="hudTimer" class="hud-timer">99</div>
+        <div class="hud-center-btns">
+          <button id="pauseBtn" class="px-btn px-btn-xs" type="button" title="Tạm dừng (P)">II</button>
+          <button id="restartBtn" class="px-btn px-btn-xs" type="button" title="Chơi lại (R)">↻</button>
+          <button id="hudMenuBtn" class="px-btn px-btn-xs" type="button" title="Trang chủ">⌂</button>
+        </div>
+      </div>
+
+      <div class="hud-fighter hud-p2">
+        <div class="hud-meta hud-meta-right">
+          <span id="hudP2Tag" class="hud-tag">CPU</span>
+          <span id="hudP2Name" class="hud-name">P2</span>
+        </div>
+        <div class="bar-frame">
+          <div id="hudP2Hp" class="bar-fill bar-hp" style="width: 100%"></div>
+        </div>
+        <div class="bar-frame bar-frame-sm">
+          <div id="hudP2Mp" class="bar-fill bar-mp" style="width: 100%"></div>
+        </div>
       </div>
     </header>
 
-    <div class="canvas-wrapper">
-      <canvas id="gameCanvas" width="800" height="500"></canvas>
+    <!-- Khung Canvas chính -->
+    <main class="stage-wrapper">
+      <canvas id="gameCanvas" width="960" height="540" aria-label="Multiverse Pixel Battle Canvas"></canvas>
 
-      <div id="overlay" class="overlay">
-        <h1 id="overlayTitle">Multiverse Game</h1>
-        <p id="overlayMessage">Dùng phím mũi tên hoặc WASD để di chuyển</p>
-        <button id="startBtn" type="button">Bắt đầu</button>
+      <!-- ===== TRANG CHỦ (MENU) ===== -->
+      <section id="menuScreen" class="screen-overlay screen-menu">
+        <div class="topbar-floating">
+          <div class="coin-pill" title="Số Xu hiện có">
+            <span class="coin-icon" aria-hidden="true"></span>
+            <span id="menuCoins">250</span>
+            <span class="coin-unit">XU</span>
+          </div>
+          <div class="badge-stage">GIAI ĐOẠN 1</div>
+        </div>
+
+        <div class="title-block">
+          <p class="eyebrow">✦ ĐA VŨ TRỤ CHIẾN ĐẤU ✦</p>
+          <h1 class="game-title">MULTIVERSE<br /><span>PIXEL BATTLE</span></h1>
+        </div>
+
+        <nav class="menu-actions" aria-label="Menu chính">
+          <button id="btnMenuPlay" class="px-btn px-btn-primary px-btn-lg" type="button">► CHƠI</button>
+          <button id="btnMenuShop" class="px-btn px-btn-secondary px-btn-lg" type="button">★ CỬA HÀNG</button>
+          <button id="btnMenuSettings" class="px-btn px-btn-dark px-btn-lg" type="button">⚙ CÀI ĐẶT</button>
+        </nav>
+
+        <footer class="menu-footer">
+          Phím: <kbd>WASD</kbd> / <kbd>↑↓←→</kbd> di chuyển · <kbd>Space</kbd> nhảy · <kbd>P</kbd> tạm dừng
+        </footer>
+      </section>
+
+      <!-- ===== CHỌN CHẾ ĐỘ (MODE SELECT) ===== -->
+      <section id="modeScreen" class="screen-overlay screen-panel hidden">
+        <div class="panel-box panel-mode">
+          <div class="panel-header">
+            <h2>CHỌN CHẾ ĐỘ CHƠI</h2>
+            <button id="btnModeBack" class="px-btn px-btn-xs px-btn-dark" type="button">← QUAY LẠI</button>
+          </div>
+
+          <div class="mode-grid">
+            <article class="mode-card" id="cardModeCpu">
+              <div class="mode-badge">ĐƠN ĐẤU</div>
+              <h3>1P vs MÁY AI</h3>
+              <p>Chọn độ khó AI để thử thách kỹ năng.</p>
+              <div class="diff-group" role="radiogroup" aria-label="Chọn độ khó AI">
+                <button class="px-btn px-btn-xs diff-btn" data-diff="easy" type="button">DỄ</button>
+                <button class="px-btn px-btn-xs diff-btn active" data-diff="normal" type="button">THƯỜNG</button>
+                <button class="px-btn px-btn-xs diff-btn" data-diff="hard" type="button">KHÓ</button>
+              </div>
+              <button id="btnPickCpu" class="px-btn px-btn-primary" type="button">CHỌN 1P vs MÁY</button>
+            </article>
+
+            <article class="mode-card" id="cardModePvp">
+              <div class="mode-badge mode-badge-alt">2 NGƯỜI</div>
+              <h3>2P PvP</h3>
+              <p>Đấu trực tiếp cùng bạn bè trên 1 bàn phím.</p>
+              <div class="pvp-keys-hint">
+                <div><strong>P1:</strong> <kbd>W A S D</kbd> + <kbd>F G H</kbd></div>
+                <div><strong>P2:</strong> <kbd>↑ ← ↓ →</kbd> + <kbd>J K L</kbd></div>
+              </div>
+              <button id="btnPickPvp" class="px-btn px-btn-gold" type="button">CHỌN 2P PvP</button>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== CHỌN NHÂN VẬT, BẢN ĐỒ & PREVIEW SKILL ===== -->
+      <section id="selectScreen" class="screen-overlay screen-panel hidden">
+        <div class="panel-box panel-select">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <h2>CHỌN NHÂN VẬT & BẢN ĐỒ</h2>
+              <span id="selectModeLabel" class="mode-pill">1P vs MÁY · THƯỜNG</span>
+            </div>
+            <button id="btnSelectBack" class="px-btn px-btn-xs px-btn-dark" type="button">← QUAY LẠI</button>
+          </div>
+
+          <div class="select-layout">
+            <!-- Cột trái: Danh sách nhân vật & Bản đồ -->
+            <div class="select-left">
+              <div class="pick-target-tabs">
+                <button id="tabPickP1" class="px-btn px-btn-xs tab-btn active" type="button">CHỌN P1</button>
+                <button id="tabPickP2" class="px-btn px-btn-xs tab-btn" type="button">CHỌN CPU / P2</button>
+              </div>
+
+              <div id="charGrid" class="char-grid" aria-label="Danh sách nhân vật"></div>
+
+              <div class="arena-section">
+                <div class="sub-label">BẢN ĐỒ</div>
+                <div id="arenaGrid" class="arena-grid"></div>
+              </div>
+            </div>
+
+            <!-- Cột phải: Mini-canvas Preview Skill -->
+            <div class="select-right">
+              <div class="preview-header">
+                <div>
+                  <div id="previewUniverse" class="preview-universe">ANIME</div>
+                  <div id="previewName" class="preview-name">Kael</div>
+                </div>
+                <div id="previewRole" class="preview-role">Kiếm Sĩ Hoàng Hôn</div>
+              </div>
+
+              <div class="preview-canvas-wrap">
+                <canvas id="previewCanvas" width="320" height="168" aria-label="Preview kỹ năng nhân vật"></canvas>
+                <div id="previewSkillToast" class="preview-skill-toast">Nhấn nút kỹ năng để xem trước</div>
+              </div>
+
+              <div class="skill-buttons">
+                <button class="px-btn px-btn-xs skill-btn active" data-skill="basic" type="button">
+                  <span class="skill-key">1</span>
+                  <span id="skillNameBasic">Đánh thường</span>
+                </button>
+                <button class="px-btn px-btn-xs skill-btn" data-skill="special" type="button">
+                  <span class="skill-key">2</span>
+                  <span id="skillNameSpecial">Đặc biệt</span>
+                </button>
+                <button class="px-btn px-btn-xs skill-btn skill-btn-ult" data-skill="ultimate" type="button">
+                  <span class="skill-key">3</span>
+                  <span id="skillNameUltimate">Tuyệt kỹ</span>
+                </button>
+              </div>
+
+              <p id="previewSkillDesc" class="preview-desc">Mô tả kỹ năng hiển thị tại đây.</p>
+
+              <div class="matchup-strip">
+                <div class="matchup-slot"><span class="slot-lbl">P1</span> <strong id="matchP1Name">Kael</strong></div>
+                <span class="vs-text">VS</span>
+                <div class="matchup-slot"><span id="matchP2Lbl" class="slot-lbl">CPU</span> <strong id="matchP2Name">Nyx</strong></div>
+              </div>
+
+              <button id="btnStartMatch" class="px-btn px-btn-primary px-btn-start" type="button">⚔ BẮT ĐẦU TRẬN ĐẤU</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== CỬA HÀNG (SHOP - Placeholder Giai đoạn 1) ===== -->
+      <section id="shopScreen" class="screen-overlay screen-panel hidden">
+        <div class="panel-box panel-shop">
+          <div class="panel-header">
+            <div class="panel-title-wrap">
+              <h2>CỬA HÀNG ĐA VŨ TRỤ</h2>
+              <span class="coin-pill coin-pill-sm">
+                <span class="coin-icon" aria-hidden="true"></span>
+                <span id="shopCoins">250</span> XU
+              </span>
+            </div>
+            <button id="btnShopBack" class="px-btn px-btn-xs px-btn-dark" type="button">← QUAY LẠI</button>
+          </div>
+          <div class="shop-teaser">
+            <p class="teaser-badge">SẮP RA MẮT Ở GIAI ĐOẠN 3</p>
+            <p>Cửa hàng đầy đủ sẽ cho phép duyệt theo từng <strong>Vũ trụ</strong>, mở khóa nhân vật mới, mua/trang bị <strong>Trang phục (Skins)</strong> và <strong>Bản đồ tùy chỉnh</strong> bằng Xu, lưu tự động vào <code>localStorage</code>.</p>
+            <div class="teaser-grid">
+              <div class="teaser-item">⚔ Anime<small>Kiếm sĩ &amp; Ninja</small></div>
+              <div class="teaser-item">★ Truyện tranh<small>Siêu anh hùng</small></div>
+              <div class="teaser-item">◆ Game Retro<small>Hiệp sĩ 8-Bit</small></div>
+              <div class="teaser-item">☾ Dark Fantasy<small>Pháp sư bóng đêm</small></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== CÀI ĐẶT (SETTINGS) ===== -->
+      <section id="settingsScreen" class="screen-overlay screen-panel hidden">
+        <div class="panel-box panel-settings">
+          <div class="panel-header">
+            <h2>CÀI ĐẶT HỆ THỐNG</h2>
+            <button id="btnSettingsBack" class="px-btn px-btn-xs px-btn-dark" type="button">← QUAY LẠI</button>
+          </div>
+
+          <div class="settings-list">
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="bgmSlider">Nhạc nền (BGM)</label>
+                <small>Áp dụng ngay khi mở nhạc nền chiptune ở Giai đoạn 4</small>
+              </div>
+              <div class="setting-control">
+                <input id="bgmSlider" type="range" min="0" max="100" step="5" value="60" />
+                <span id="bgmVal" class="setting-val">60%</span>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="sfxSlider">Hiệu ứng âm thanh (SFX)</label>
+                <small>Tiếng nút bấm, chọn nhân vật, preview kỹ năng (Web Audio)</small>
+              </div>
+              <div class="setting-control">
+                <input id="sfxSlider" type="range" min="0" max="100" step="5" value="80" />
+                <span id="sfxVal" class="setting-val">80%</span>
+                <button id="btnTestSfx" class="px-btn px-btn-xs" type="button">THỬ</button>
+              </div>
+            </div>
+
+            <div class="setting-row">
+              <div class="setting-info">
+                <label for="shakeToggle">Rung màn hình (Screen Shake / Vibrate)</label>
+                <small>Rung khung hình khi tung kỹ năng mạnh hoặc va chạm</small>
+              </div>
+              <div class="setting-control">
+                <button id="shakeToggle" class="px-btn px-btn-xs toggle-btn active" type="button" aria-pressed="true">BẬT</button>
+                <button id="btnTestShake" class="px-btn px-btn-xs px-btn-secondary" type="button">THỬ RUNG</button>
+              </div>
+            </div>
+          </div>
+
+          <p class="save-note">Cài đặt tự động lưu vào <code>localStorage</code>.</p>
+        </div>
+      </section>
+
+      <!-- ===== TẠM DỪNG (PAUSED) ===== -->
+      <section id="pauseScreen" class="screen-overlay screen-panel hidden">
+        <div class="panel-box panel-compact">
+          <h2>TẠM DỪNG</h2>
+          <p>Nhấn <strong>Tiếp tục</strong> hoặc phím <kbd>P</kbd> để quay lại trận đấu.</p>
+          <div class="stack-btns">
+            <button id="btnResume" class="px-btn px-btn-primary" type="button">► TIẾP TỤC</button>
+            <button id="btnPauseRestart" class="px-btn px-btn-secondary" type="button">↻ CHƠI LẠI</button>
+            <button id="btnPauseSelect" class="px-btn px-btn-dark" type="button">ĐỔI NHÂN VẬT</button>
+            <button id="btnPauseMenu" class="px-btn px-btn-dark" type="button">⌂ TRANG CHỦ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ===== TỔNG KẾT (GAME OVER) ===== -->
+      <section id="gameOverScreen" class="screen-overlay screen-panel hidden">
+        <div class="panel-box panel-compact">
+          <p class="teaser-badge">KẾT THÚC TRẬN ĐẤU</p>
+          <h2 id="winnerTitle">CHIẾN THẮNG!</h2>
+          <p id="gameOverMsg">Hệ thống chiến đấu &amp; thưởng Xu đầy đủ sẽ có ở Giai đoạn 2–3.</p>
+          <div class="stack-btns">
+            <button id="btnGoReplay" class="px-btn px-btn-primary" type="button">↻ CHƠI LẠI</button>
+            <button id="btnGoSelect" class="px-btn px-btn-secondary" type="button">ĐỔI NHÂN VẬT</button>
+            <button id="btnGoMenu" class="px-btn px-btn-dark" type="button">⌂ TRANG CHỦ</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Ghi chú nhanh khi ở sân đấu Giai đoạn 1 -->
+      <div id="stageHint" class="stage-hint hidden">
+        Giai đoạn 1 (Preview sân đấu): Di chuyển P1 (<kbd>WASD</kbd>/<kbd>↑↓←→</kbd>, <kbd>Space</kbd> nhảy) · <kbd>P</kbd> tạm dừng · <kbd>K</kbd> thử màn hình Game Over
       </div>
-    </div>
+    </main>
   </div>
 
   <script src="script.js"></script>
