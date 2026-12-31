@@ -12,14 +12,17 @@
     <header id="battleHud" class="battle-hud hidden" aria-live="polite">
       <div class="hud-fighter hud-p1">
         <div class="hud-meta">
-          <span id="hudP1Name" class="hud-name">P1</span>
-          <span id="hudP1Tag" class="hud-tag">1P</span>
+          <span id="hudP1Name" class="hud-name">DORAEMON</span>
+          <span id="hudP1Tag" class="hud-tag">P1</span>
+          <span id="hudP1HpText" class="hud-hp-num">100/100</span>
         </div>
         <div class="bar-frame">
           <div id="hudP1Hp" class="bar-fill bar-hp" style="width: 100%"></div>
         </div>
-        <div class="bar-frame bar-frame-sm">
-          <div id="hudP1Mp" class="bar-fill bar-mp" style="width: 100%"></div>
+        <div class="hud-subrow">
+          <div class="cd-pill"><span>S1</span><div class="cd-track"><div id="hudP1Cd1" class="cd-fill" style="width:100%"></div></div></div>
+          <div class="cd-pill"><span>S2</span><div class="cd-track"><div id="hudP1Cd2" class="cd-fill cd-fill-alt" style="width:100%"></div></div></div>
+          <div id="hudP1Statuses" class="status-icons"></div>
         </div>
       </div>
 
@@ -34,14 +37,17 @@
 
       <div class="hud-fighter hud-p2">
         <div class="hud-meta hud-meta-right">
+          <span id="hudP2HpText" class="hud-hp-num">100/100</span>
           <span id="hudP2Tag" class="hud-tag">CPU</span>
-          <span id="hudP2Name" class="hud-name">P2</span>
+          <span id="hudP2Name" class="hud-name">SAITAMA</span>
         </div>
         <div class="bar-frame">
           <div id="hudP2Hp" class="bar-fill bar-hp" style="width: 100%"></div>
         </div>
-        <div class="bar-frame bar-frame-sm">
-          <div id="hudP2Mp" class="bar-fill bar-mp" style="width: 100%"></div>
+        <div class="hud-subrow hud-subrow-right">
+          <div id="hudP2Statuses" class="status-icons"></div>
+          <div class="cd-pill"><span>S1</span><div class="cd-track"><div id="hudP2Cd1" class="cd-fill" style="width:100%"></div></div></div>
+          <div class="cd-pill"><span>S2</span><div class="cd-track"><div id="hudP2Cd2" class="cd-fill cd-fill-alt" style="width:100%"></div></div></div>
         </div>
       </div>
     </header>
@@ -58,7 +64,7 @@
             <span id="menuCoins">250</span>
             <span class="coin-unit">XU</span>
           </div>
-          <div class="badge-stage">GIAI ĐOẠN 1</div>
+          <div class="badge-stage">GIAI ĐOẠN 2</div>
         </div>
 
         <div class="title-block">
@@ -73,7 +79,7 @@
         </nav>
 
         <footer class="menu-footer">
-          Phím: <kbd>WASD</kbd> / <kbd>↑↓←→</kbd> di chuyển · <kbd>Space</kbd> nhảy · <kbd>P</kbd> tạm dừng
+          P1: <kbd>A/D</kbd> · <kbd>W/Space</kbd> nhảy · <kbd>V</kbd> đánh thường · <kbd>B</kbd> chiêu 1 · <kbd>N</kbd> chiêu 2 · <kbd>P</kbd> tạm dừng
         </footer>
       </section>
 
@@ -103,8 +109,8 @@
               <h3>2P PvP</h3>
               <p>Đấu trực tiếp cùng bạn bè trên 1 bàn phím.</p>
               <div class="pvp-keys-hint">
-                <div><strong>P1:</strong> <kbd>W A S D</kbd> + <kbd>F G H</kbd></div>
-                <div><strong>P2:</strong> <kbd>↑ ← ↓ →</kbd> + <kbd>J K L</kbd></div>
+                <div><strong>P1:</strong> <kbd>A/D</kbd> <kbd>W/Space</kbd> · <kbd>V</kbd> <kbd>B</kbd> <kbd>N</kbd></div>
+                <div><strong>P2:</strong> <kbd>←/→</kbd> <kbd>↑</kbd> · <kbd>J</kbd> <kbd>K</kbd> <kbd>L</kbd></div>
               </div>
               <button id="btnPickPvp" class="px-btn px-btn-gold" type="button">CHỌN 2P PvP</button>
             </article>
@@ -271,12 +277,25 @@
         </div>
       </section>
 
+      <!-- ===== CHỌN NHÂN VẬT KHỞI ĐẦU LẦN ĐẦU ===== -->
+      <section id="starterScreen" class="screen-overlay screen-panel hidden">
+        <div class="panel-box panel-starter">
+          <div class="panel-header">
+            <h2>CHỌN NHÂN VẬT KHỞI ĐẦU</h2>
+            <span class="mode-pill">LẦN ĐẦU VÀO GAME</span>
+          </div>
+          <p class="starter-sub">Chọn 1 trong 2 chiến binh mặc định để bắt đầu hành trình Đa Vũ Trụ (lưu tự động vào <code>localStorage</code>).</p>
+          <div id="starterGrid" class="starter-grid"></div>
+        </div>
+      </section>
+
       <!-- ===== TỔNG KẾT (GAME OVER) ===== -->
       <section id="gameOverScreen" class="screen-overlay screen-panel hidden">
         <div class="panel-box panel-compact">
           <p class="teaser-badge">KẾT THÚC TRẬN ĐẤU</p>
           <h2 id="winnerTitle">CHIẾN THẮNG!</h2>
-          <p id="gameOverMsg">Hệ thống chiến đấu &amp; thưởng Xu đầy đủ sẽ có ở Giai đoạn 2–3.</p>
+          <p id="gameOverMsg">Trận đấu kết thúc.</p>
+          <div id="gameOverStats" class="go-stats"></div>
           <div class="stack-btns">
             <button id="btnGoReplay" class="px-btn px-btn-primary" type="button">↻ CHƠI LẠI</button>
             <button id="btnGoSelect" class="px-btn px-btn-secondary" type="button">ĐỔI NHÂN VẬT</button>
@@ -285,9 +304,23 @@
         </div>
       </section>
 
-      <!-- Ghi chú nhanh khi ở sân đấu Giai đoạn 1 -->
+      <!-- Cụm nút cảm ứng cho Mobile / Touch -->
+      <div id="touchControls" class="touch-controls hidden" aria-label="Điều khiển cảm ứng">
+        <div class="touch-group">
+          <button id="tLeft" class="touch-btn" type="button" aria-label="Sang trái">◀</button>
+          <button id="tRight" class="touch-btn" type="button" aria-label="Sang phải">▶</button>
+          <button id="tJump" class="touch-btn touch-jump" type="button" aria-label="Nhảy">▲</button>
+        </div>
+        <div class="touch-group">
+          <button id="tV" class="touch-btn touch-skill" type="button">V</button>
+          <button id="tB" class="touch-btn touch-skill touch-s1" type="button">B</button>
+          <button id="tN" class="touch-btn touch-skill touch-s2" type="button">N</button>
+        </div>
+      </div>
+
+      <!-- Ghi chú nhanh khi ở sân đấu -->
       <div id="stageHint" class="stage-hint hidden">
-        Giai đoạn 1 (Preview sân đấu): Di chuyển P1 (<kbd>WASD</kbd>/<kbd>↑↓←→</kbd>, <kbd>Space</kbd> nhảy) · <kbd>P</kbd> tạm dừng · <kbd>K</kbd> thử màn hình Game Over
+        P1: <kbd>A/D</kbd> · <kbd>W/Space</kbd> · <kbd>V</kbd> Thường · <kbd>B</kbd> Chiêu 1 · <kbd>N</kbd> Chiêu 2 · <kbd>P</kbd> Tạm dừng
       </div>
     </main>
   </div>

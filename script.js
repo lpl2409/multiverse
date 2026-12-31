@@ -1,7 +1,8 @@
 // =====================================================================
-// MULTIVERSE PIXEL BATTLE — Giai đoạn 1
-// Bảng màu Sunset Twilight | Parallax MENU | Cài đặt Audio + Rung
-// Chọn chế độ | Chọn 4 nhân vật (4 vũ trụ) + Mini-canvas Preview Skill
+// MULTIVERSE PIXEL BATTLE — Giai đoạn 2
+// Hệ thống chiến đấu 2D hoàn chỉnh: Doraemon vs Saitama
+// Pixel Art từ assets/ (offscreen pixelate + sprite đa khung hình)
+// 100 HP | Hit blink | Cooldown | AI 3 mức độ | 2P PvP | Touch Mobile
 // =====================================================================
 
 (() => {
@@ -22,6 +23,13 @@
     gold: "#F7D284",
     light: "#D8B4E4",
     shadow: "#27233f",
+    // Màu nhận diện phụ từ 4 ảnh thật
+    doraBlue: "#009FE3",
+    doraRed: "#E63928",
+    doorPink: "#F279B3",
+    cannonGrey: "#4D4B5D",
+    saitamaYellow: "#F5D462",
+    saitamaRed: "#C0392B",
   };
 
   // === Kích thước logic (virtual resolution giữ pixel sắc nét) ===
@@ -29,7 +37,9 @@
   const LOGIC_H = 270;
   const PREVIEW_W = 320;
   const PREVIEW_H = 168;
-  const GROUND_Y = 224;
+  const GROUND_Y = 228;
+  const MAX_HP = 100;
+  const GRAVITY = 680;
   const SAVE_KEY = "multiverse_pixel_save_v1";
 
   // === 4 trạng thái cốt lõi theo rules.md ===
@@ -40,7 +50,6 @@
     GAME_OVER: "gameover",
   };
 
-  // === Màn hình phụ khi ở MENU ===
   const MENU_VIEW = {
     HOME: "home",
     MODE: "mode",
@@ -49,15 +58,26 @@
     SETTINGS: "settings",
   };
 
+  // === Helper toán học ===
+  function clamp(v, min, max) {
+    return Math.max(min, Math.min(max, v));
+  }
+
+  function rectsOverlap(a, b) {
+    return a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+  }
+
   // === Dữ liệu lưu trữ (localStorage) ===
   const defaultSave = {
     coins: 250,
+    starterPicked: false,
+    starterChar: "doraemon",
     settings: {
       bgmVolume: 60,
       sfxVolume: 80,
       shakeEnabled: true,
     },
-    unlockedChars: ["kael", "vex", "bit", "nyx"],
+    unlockedChars: ["doraemon", "saitama"],
     unlockedArenas: ["sunset_peak"],
     equippedSkins: {},
   };
@@ -69,12 +89,16 @@
       const parsed = JSON.parse(raw);
       return {
         coins: typeof parsed.coins === "number" ? parsed.coins : defaultSave.coins,
+        starterPicked: Boolean(parsed.starterPicked),
+        starterChar: parsed.starterChar === "saitama" ? "saitama" : "doraemon",
         settings: {
           bgmVolume: clamp(parsed.settings?.bgmVolume ?? 60, 0, 100),
           sfxVolume: clamp(parsed.settings?.sfxVolume ?? 80, 0, 100),
           shakeEnabled: parsed.settings?.shakeEnabled !== false,
         },
-        unlockedChars: Array.isArray(parsed.unlockedChars) ? parsed.unlockedChars : [...defaultSave.unlockedChars],
+        unlockedChars: Array.isArray(parsed.unlockedChars) && parsed.unlockedChars.length
+          ? parsed.unlockedChars
+          : [...defaultSave.unlockedChars],
         unlockedArenas: Array.isArray(parsed.unlockedArenas) ? parsed.unlockedArenas : [...defaultSave.unlockedArenas],
         equippedSkins: parsed.equippedSkins && typeof parsed.equippedSkins === "object" ? parsed.equippedSkins : {},
       };
@@ -93,11 +117,6 @@
 
   const saveData = loadSave();
 
-  // === Helper toán học ===
-  function clamp(v, min, max) {
-    return Math.max(min, Math.min(max, v));
-  }
-
   // === Web Audio API (SFX nhẹ không cần file ngoài) ===
   const AudioFX = {
     ctx: null,
@@ -111,7 +130,7 @@
       }
       return this.ctx;
     },
-    tone(freqStart, freqEnd, duration, type = "square", gainScale = 0.14) {
+    tone(freqStart, freqEnd, duration, type = "square", gainScale = 0.13) {
       const vol = saveData.settings.sfxVolume / 100;
       if (vol <= 0) return;
       const ac = this.ensure();
@@ -129,379 +148,467 @@
       osc.start(now);
       osc.stop(now + duration + 0.01);
     },
-    uiClick() {
-      this.tone(520, 740, 0.07, "square", 0.09);
+    uiClick() { this.tone(520, 740, 0.07, "square", 0.08); },
+    uiBack() { this.tone(420, 260, 0.08, "triangle", 0.09); },
+    select() { this.tone(440, 880, 0.1, "square", 0.09); },
+    jump() { this.tone(250, 520, 0.09, "square", 0.08); },
+    cannon(empowered = false) {
+      if (empowered) {
+        this.tone(320, 120, 0.22, "sawtooth", 0.16);
+        setTimeout(() => this.tone(680, 180, 0.14, "square", 0.12), 40);
+      } else {
+        this.tone(420, 150, 0.12, "square", 0.11);
+      }
     },
-    uiBack() {
-      this.tone(420, 260, 0.08, "triangle", 0.1);
+    shrink() {
+      this.tone(920, 320, 0.24, "sine", 0.12);
+      setTimeout(() => this.tone(720, 240, 0.18, "triangle", 0.1), 110);
     },
-    select() {
-      this.tone(440, 880, 0.11, "square", 0.1);
+    doorOpen() {
+      this.tone(520, 980, 0.14, "triangle", 0.11);
     },
-    slash() {
-      this.tone(680, 180, 0.11, "sawtooth", 0.12);
+    teleport() {
+      this.tone(860, 360, 0.08, "square", 0.11);
+      setTimeout(() => this.tone(420, 1180, 0.16, "triangle", 0.12), 60);
     },
-    beam() {
-      this.tone(360, 920, 0.2, "square", 0.11);
-      setTimeout(() => this.tone(860, 280, 0.16, "sawtooth", 0.09), 90);
+    punch() { this.tone(240, 75, 0.1, "sawtooth", 0.13); },
+    giantImpact() {
+      this.tone(160, 42, 0.34, "sawtooth", 0.19);
+      setTimeout(() => this.tone(95, 38, 0.26, "triangle", 0.16), 70);
     },
+    flick() {
+      this.tone(1040, 260, 0.16, "square", 0.12);
+      setTimeout(() => this.tone(520, 140, 0.2, "sawtooth", 0.11), 65);
+    },
+    hurt() { this.tone(210, 95, 0.09, "square", 0.1); },
     ultimate() {
-      this.tone(240, 620, 0.16, "square", 0.12);
-      setTimeout(() => this.tone(720, 110, 0.34, "sawtooth", 0.16), 120);
-      setTimeout(() => this.tone(180, 65, 0.28, "triangle", 0.14), 220);
-    },
-    jump() {
-      this.tone(260, 520, 0.09, "square", 0.08);
+      this.tone(240, 620, 0.15, "square", 0.11);
+      setTimeout(() => this.tone(720, 110, 0.28, "sawtooth", 0.14), 100);
     },
   };
 
-  // === Dữ liệu 4 nhân vật đại diện 4 vũ trụ + ma trận pixel ===
-  // Ký hiệu màu: . = trong suốt, k = viền tối, s = da/mặt sáng, a = màu chính, b = màu phụ, g = vàng, w = sáng
+  // === Tải ảnh từ assets/ & offscreen pixelation lọc nền trắng ===
+  const assetPixelCache = new Map();
+
+  function loadAndPixelateAsset(key, src, targetW, targetH, whiteThreshold = 232) {
+    assetPixelCache.set(key, { canvas: null, img: null, ready: false, tainted: false });
+    const img = new Image();
+    img.onload = () => {
+      try {
+        const off = document.createElement("canvas");
+        off.width = targetW;
+        off.height = targetH;
+        const oCtx = off.getContext("2d");
+        oCtx.imageSmoothingEnabled = true;
+
+        // Cắt vừa khung giữ tỷ lệ
+        const scale = Math.min(targetW / img.width, targetH / img.height);
+        const dw = Math.round(img.width * scale);
+        const dh = Math.round(img.height * scale);
+        const dx = Math.floor((targetW - dw) / 2);
+        const dy = Math.floor((targetH - dh) / 2);
+        oCtx.drawImage(img, dx, dy, dw, dh);
+
+        // Lọc nền trắng (bọc try/catch phòng trường hợp chạy file:// bị CORS taint)
+        const data = oCtx.getImageData(0, 0, targetW, targetH);
+        const px = data.data;
+        for (let i = 0; i < px.length; i += 4) {
+          const r = px[i], g = px[i + 1], b = px[i + 2];
+          if (r >= whiteThreshold && g >= whiteThreshold && b >= whiteThreshold) {
+            px[i + 3] = 0;
+          }
+        }
+        oCtx.putImageData(data, 0, 0);
+        assetPixelCache.set(key, { canvas: off, img, ready: true, tainted: false });
+      } catch {
+        assetPixelCache.set(key, { canvas: null, img, ready: true, tainted: true });
+      }
+    };
+    img.onerror = () => {
+      assetPixelCache.set(key, { canvas: null, img: null, ready: false, tainted: false });
+    };
+    img.src = src;
+  }
+
+  loadAndPixelateAsset("doraemon", "assets/doraemon.jpg", 36, 36, 232);
+  loadAndPixelateAsset("saitama", "assets/saitama.jpg", 36, 36, 232);
+  loadAndPixelateAsset("anywhere-door", "assets/anywhere-door.jpg", 24, 34, 230);
+  loadAndPixelateAsset("air-cannon", "assets/air-cannon.jpg", 22, 16, 235);
+
+  // === Ma trận Pixel Art chuẩn theo 4 ảnh thật (fallback an toàn + đa khung hình) ===
+  const PROP_MATRICES = {
+    door: {
+      colors: { k: "#27233f", p: "#F279B3", d: "#D85C9A", l: "#FFB3D6", t: "#87C2C4" },
+      rows: [
+        ".kkkkkkkkkkkk.",
+        "kllllllllllllk",
+        "kppppppppppppk",
+        ".kdkddddddkdk.",
+        ".kdkppppppkdk.",
+        ".kdkppppppkdk.",
+        ".kdkppppppkdk.",
+        ".kdkppppppkdk.",
+        ".kdkptppppkdk.",
+        ".kdkptppppkdk.",
+        ".kdkppppppkdk.",
+        ".kdkppppppkdk.",
+        ".kdkppppppkdk.",
+        ".kdkddddddkdk.",
+        "kppppppppppppk",
+        "kdd.kkkkkk.ddk",
+        "kkk........kkk",
+      ],
+    },
+    cannon: {
+      colors: { k: "#1D1C26", g: "#4D4B5D", l: "#7A778C", d: "#323040" },
+      rows: [
+        "..kkkkkk..",
+        ".kllllllk.",
+        "kggggggggk",
+        "kggggggddk",
+        "kddddddddk",
+        ".kkkkkkkk.",
+      ],
+    },
+    giantFist: {
+      colors: { k: "#27233f", r: "#C0392B", h: "#E66756", d: "#8E261C" },
+      rows: [
+        "...kkkkkkkkkk...",
+        "..krrrrrrrrrrk..",
+        ".krrhhhhhhhhrrk.",
+        "krrhrhhrhhrhrrrk",
+        "krrrrrrrrrrrrrrk",
+        "krdrdrdrrdrdrdrk",
+        "krrrrrrrrrrrrrrk",
+        "kddddddddddddddk",
+        ".krrrrrrrrrrrrk.",
+        ".kddddddddddddk.",
+        "..kkkkkkkkkkkk..",
+      ],
+    },
+  };
+
+  function drawMatrix(targetCtx, matrixObj, x, y, scale, flipX = false, alpha = 1) {
+    const rows = matrixObj.rows;
+    const cols = rows[0].length;
+    targetCtx.save();
+    targetCtx.globalAlpha = alpha;
+    for (let r = 0; r < rows.length; r++) {
+      const row = rows[r];
+      for (let c = 0; c < cols; c++) {
+        const ch = row[c];
+        if (ch === "." || ch === " ") continue;
+        const color = matrixObj.colors[ch];
+        if (!color) continue;
+        targetCtx.fillStyle = color;
+        const dc = flipX ? cols - 1 - c : c;
+        targetCtx.fillRect(Math.round(x + dc * scale), Math.round(y + r * scale), scale, scale);
+      }
+    }
+    targetCtx.restore();
+  }
+
+  // === Dữ liệu 2 nhân vật mặc định: Doraemon & Saitama ===
   const CHARACTERS = [
     {
-      id: "kael",
-      name: "Kael",
-      universe: "Anime",
-      role: "Kiếm Sĩ Hoàng Hôn",
+      id: "doraemon",
+      name: "Doraemon",
+      universe: "Anime · Tương Lai",
+      role: "Mèo Máy Đa Năng",
+      accent: PALETTE.doraBlue,
+      speed: 144,
+      jumpPower: 262,
+      baseScale: 2.8,
       colors: {
-        k: "#27233f",
-        h: "#F1848A",
-        s: "#F8D9C4",
-        a: "#7259C1",
-        b: "#F7D284",
-        c: "#D8B4E4",
-        w: "#FFFFFF",
+        k: "#27233f", // viền
+        b: "#009FE3", // xanh Doraemon
+        l: "#4FC3F7", // highlight xanh
+        w: "#FFFFFF", // trắng mặt/bụng/tay/chân
+        r: "#E63928", // đỏ mũi/vòng cổ
+        m: "#EC5830", // đỏ cam miệng
+        t: "#F59B6A", // lưỡi
+        g: "#F7D284", // chuông vàng
+        c: "#4D4B5D", // pháo đại bác xám
+        s: "#7A778C", // highlight pháo
       },
-      accent: PALETTE.coral,
-      speed: 148,
-      jumpPower: 255,
       skills: {
         basic: {
-          name: "Liên Trảm Chớp",
-          desc: "Chém nhanh 2 nhịp về phía trước bằng kiếm ánh sáng tím.",
-          color: PALETTE.peach,
-          damage: 12,
-          type: "slash",
-        },
-        special: {
-          name: "Sóng Kiếm Tím",
-          desc: "Phóng luồng kiếm khí hình trăng khuyết bay xuyên không trung.",
-          color: PALETTE.skyViolet,
-          damage: 20,
-          type: "wave",
-        },
-        ultimate: {
-          name: "Thiên Lôi Trảm",
-          desc: "Triệu hồi 3 cột sét hoàng hôn giáng xuống tạo nổ lớn.",
-          color: PALETTE.gold,
-          damage: 36,
-          type: "pillar",
-        },
-      },
-      frames: {
-        idle0: [
-          "......hhhh......",
-          ".....hkkkkh.....",
-          "....hhksskhh....",
-          "....h.kssk.h....",
-          ".....kkbbkk.....",
-          "....kbaaaabk..c.",
-          "...kbaawwaabk.c.",
-          "...k.kaaaak.k.c.",
-          ".....kabbak..b..",
-          ".....ka..ak.....",
-          "....ka....ak....",
-          "....kk....kk....",
-        ],
-        idle1: [
-          "................",
-          "......hhhh......",
-          ".....hkkkkh.....",
-          "....hhksskhh....",
-          "....h.kssk.h....",
-          ".....kkbbkk...c.",
-          "....kbaaaabk..c.",
-          "...kbaawwaabk.c.",
-          "...k.kaaaak.kb..",
-          ".....kabbak.....",
-          "....ka....ak....",
-          "....kk....kk....",
-        ],
-        attack: [
-          "......hhhh......",
-          ".....hkkkkh.....",
-          "....hhksskhh....",
-          "....h.kssk.h....",
-          ".....kkbbkk.....",
-          "....kbaaaabk....",
-          "...kbaawwaabbbbb",
-          "....kkaaaak.cccc",
-          ".....kabbak.wwww",
-          "....ka...ak.....",
-          "...kk.....kk....",
-          "................",
-        ],
-      },
-    },
-    {
-      id: "vex",
-      name: "Vex",
-      universe: "Truyện tranh",
-      role: "Vệ Binh Sao",
-      colors: {
-        k: "#27233f",
-        h: "#F7D284",
-        s: "#E8C5B8",
-        a: "#8356BB",
-        b: "#F1848A",
-        c: "#D8B4E4",
-        w: "#FFFFFF",
-      },
-      accent: PALETTE.gold,
-      speed: 136,
-      jumpPower: 245,
-      skills: {
-        basic: {
-          name: "Nắm Đấm Nova",
-          desc: "Cú đấm bọc năng lượng vàng rực gây đẩy lùi nhẹ.",
-          color: PALETTE.gold,
-          damage: 13,
-          type: "punch",
-        },
-        special: {
-          name: "Tia Phản Xạ",
-          desc: "Bắn tia laser năng lượng thẳng tầm xa từ giáp ngực.",
-          color: PALETTE.peach,
-          damage: 21,
-          type: "beam",
-        },
-        ultimate: {
-          name: "Siêu Tân Tinh",
-          desc: "Tụ năng lượng rồi giải phóng vòng nổ đa vũ trụ.",
-          color: PALETTE.coral,
-          damage: 38,
-          type: "burst",
-        },
-      },
-      frames: {
-        idle0: [
-          ".....kkkkkk.....",
-          "....kaaaaaak....",
-          "....kawwwwak....",
-          "....kassssak....",
-          "...kbbggggbbk...",
-          "..kbbabbbbabbk..",
-          "..k.kaaggak.k...",
-          "....kbb..bbk....",
-          "....ka....ak....",
-          "....kb....bk....",
-          "...kbb....bbk...",
-          "...kk......kk...",
-        ],
-        idle1: [
-          "................",
-          ".....kkkkkk.....",
-          "....kaaaaaak....",
-          "....kawwwwak....",
-          "....kassssak....",
-          "...kbbggggbbk...",
-          "..kbbabbbbabbk..",
-          "..k.kaaggak.k...",
-          "....kbb..bbk....",
-          "....ka....ak....",
-          "...kbb....bbk...",
-          "...kk......kk...",
-        ],
-        attack: [
-          ".....kkkkkk.....",
-          "....kaaaaaak....",
-          "....kawwwwak....",
-          "....kassssak....",
-          "...kbbggggbbkk..",
-          "...kbabbbbabbgg.",
-          "....kaaggak.gwwg",
-          "....kbb..bbk.gg.",
-          "...ka.....ak....",
-          "...kb.....bk....",
-          "..kbb.....bbk...",
-          "..kk.......kk...",
-        ],
-      },
-    },
-    {
-      id: "bit",
-      name: "Bit",
-      universe: "Game Retro",
-      role: "Hiệp Sĩ 8-Bit",
-      colors: {
-        k: "#27233f",
-        h: "#9E74B6",
-        s: "#F7D284",
-        a: "#6F409C",
-        b: "#F88D85",
-        c: "#D8B4E4",
-        w: "#FFFFFF",
-      },
-      accent: PALETTE.pastel,
-      speed: 142,
-      jumpPower: 270,
-      skills: {
-        basic: {
-          name: "Đấm Pixel",
-          desc: "Găng tay 8-bit khổng lồ tung đòn nhanh gọn.",
+          name: "Pháo Đại Bác",
+          key: "V",
+          cooldown: 0.25,
+          damage: 7,
+          desc: "Không hồi chiêu (nhịp 0.25s). Bắn đạn khí nén tầm xa gây 7 máu (14 máu nếu có Buff x2 từ Cánh cửa thần kỳ).",
           color: PALETTE.light,
-          damage: 11,
-          type: "punch",
+          type: "cannon",
         },
         special: {
-          name: "Phi Tiêu Retro",
-          desc: "Ném khối shuriken pixel xoay tròn về phía đối thủ.",
+          name: "Đèn Pin Thu Nhỏ",
+          key: "B",
+          cooldown: 8.0,
+          damage: 0,
+          desc: "Hồi 8s. Chiếu tia thu nhỏ làm đối thủ nhỏ lại (~60%) và giảm 50% sức mạnh mọi đòn đánh trong 5s.",
           color: PALETTE.gold,
-          damage: 19,
-          type: "shuriken",
+          type: "shrink",
         },
         ultimate: {
-          name: "Mưa Khối Arcade",
-          desc: "Gọi hàng loạt khối pixel vàng-hồng rơi xuống đấu trường.",
-          color: PALETTE.peach,
-          damage: 34,
-          type: "meteor",
+          name: "Cánh Cửa Thần Kỳ",
+          key: "N",
+          cooldown: 9.0,
+          damage: 0,
+          desc: "Bấm 2 lần: Lần 1 tạo cửa hồng mờ di chuyển ngẫu nhiên. Lần 2 dịch chuyển tới cửa & x2 sát thương đòn Pháo kế tiếp (14 máu).",
+          color: PALETTE.doorPink,
+          type: "door",
         },
       },
       frames: {
         idle0: [
-          "....kkkkkkkk....",
-          "...khhhhhhhhk...",
-          "..khhsssssshhk..",
-          "..khskwsswkshk..",
-          "..khhsssssshhk..",
-          "...kbbbbbbbbk...",
-          "..kbaassssaabk..",
-          "..kb.kaaaak.bk..",
-          ".....kabbak.....",
-          "....kaa..aak....",
-          "...kbb....bbk...",
-          "...kkk....kkk...",
+          ".....kkkkkk.....",
+          "...kkbbbbbbkk...",
+          "..kbblbwwbwwbk..",
+          "..kbbwwkwwkwwk..",
+          "..kbbwwwrrwwwk..",
+          "..kbbwmmmmmmwk..",
+          "...kbwttttttwk..",
+          "...kkrrrrrrrrk..",
+          "..kbbwwwggwwwk..",
+          ".kwwbwwwwwwwwbk.",
+          ".kwwkbbwwwwbbkk.",
+          "..kk.kbb..bbk...",
+          ".....kww..wwk...",
+          ".....kkk..kkk...",
         ],
         idle1: [
           "................",
-          "....kkkkkkkk....",
-          "...khhhhhhhhk...",
-          "..khhsssssshhk..",
-          "..khskwsswkshk..",
-          "..khhsssssshhk..",
-          "...kbbbbbbbbk...",
-          "..kbaassssaabk..",
-          "..kb.kaaaak.bk..",
-          ".....kabbak.....",
-          "...kaa....aak...",
-          "...kkk....kkk...",
+          ".....kkkkkk.....",
+          "...kkbbbbbbkk...",
+          "..kbblbwwbwwbk..",
+          "..kbbwwkwwkwwk..",
+          "..kbbwwwrrwwwk..",
+          "..kbbwmmmmmmwk..",
+          "...kbwttttttwk..",
+          "...kkrrrrrrrrk..",
+          "..kbbwwwggwwwk..",
+          ".kwwbwwwwwwwwbk.",
+          ".kwwkbbwwwwbbkk.",
+          ".....kww..wwk...",
+          ".....kkk..kkk...",
+        ],
+        walk0: [
+          ".....kkkkkk.....",
+          "...kkbbbbbbkk...",
+          "..kbblbwwbwwbk..",
+          "..kbbwwkwwkwwk..",
+          "..kbbwwwrrwwwk..",
+          "..kbbwmmmmmmwk..",
+          "...kbwttttttwk..",
+          "...kkrrrrrrrrk..",
+          "..kbbwwwggwwwk..",
+          ".kwwbwwwwwwwwbk.",
+          "..kk.kbbwwwwbk..",
+          "....kww...bbk...",
+          "....kkk...kwwk..",
+          "..........kkkk..",
+        ],
+        walk1: [
+          ".....kkkkkk.....",
+          "...kkbbbbbbkk...",
+          "..kbblbwwbwwbk..",
+          "..kbbwwkwwkwwk..",
+          "..kbbwwwrrwwwk..",
+          "..kbbwmmmmmmwk..",
+          "...kbwttttttwk..",
+          "...kkrrrrrrrrk..",
+          "..kbbwwwggwwwk..",
+          ".kwwbwwwwwwwwbk.",
+          "..kk.kbbwwwwbk..",
+          ".....kbb..kwwk..",
+          "....kww...kkk...",
+          "....kkk.........",
         ],
         attack: [
-          "....kkkkkkkk....",
-          "...khhhhhhhhk...",
-          "..khhsssssshhk..",
-          "..khskwsswkshk..",
-          "..khhsssssshhk..",
-          "...kbbbbbbbbk...",
-          "..kbaassssaabbbb",
-          "...k.kaaaak.bwwb",
-          ".....kabbak.bbbb",
-          "...kaa...aak....",
-          "..kbb.....bbk...",
-          "..kkk.....kkk...",
+          ".....kkkkkk.....",
+          "...kkbbbbbbkk...",
+          "..kbblbwwbwwbk..",
+          "..kbbwwkwwkwwk..",
+          "..kbbwwwrrwwwk..",
+          "..kbbwmmmmmmwk..",
+          "...kbwttttttwk..",
+          "...kkrrrrrrrrk..",
+          "..kbbwwwggwwwkk.",
+          ".kwwbwwwwwwwwsck",
+          "..kk.kbbwwwwkcck",
+          ".....kbb..bbk...",
+          ".....kww..wwk...",
+          ".....kkk..kkk...",
+        ],
+        hurt: [
+          "................",
+          "....kkkkkk......",
+          "..kkbbbbbbkk....",
+          ".kbblbwwbwwbk...",
+          ".kbbwwkwwkwwk...",
+          ".kbbwwwrrwwwk...",
+          ".kbbwmmmmmmwk...",
+          "..kbwttttttwk...",
+          "..kkrrrrrrrrk...",
+          ".kbbwwwggwwwk...",
+          "kwwbwwwwwwwwbk..",
+          ".kk.kbb..bbkww..",
+          "....kww..wwk....",
+          "....kkk..kkk....",
         ],
       },
     },
     {
-      id: "nyx",
-      name: "Nyx",
-      universe: "Dark Fantasy",
-      role: "Ma Pháp Hắc Ám",
+      id: "saitama",
+      name: "Saitama",
+      universe: "Anime · Anh Hùng",
+      role: "Áo Choàng Hói",
+      accent: PALETTE.saitamaYellow,
+      speed: 152,
+      jumpPower: 268,
+      baseScale: 2.8,
       colors: {
-        k: "#27233f",
-        h: "#6B4479",
-        s: "#D8B4E4",
-        a: "#414A6B",
-        b: "#AE6FB6",
-        c: "#F1848A",
-        w: "#F7D284",
+        k: "#27233f", // viền
+        p: "#F2CCB4", // da đầu hói
+        h: "#FFE4D1", // bóng đầu trọc
+        y: "#F5D462", // áo vàng
+        d: "#D4AE3D", // bóng áo vàng
+        w: "#EEF3F8", // áo choàng trắng
+        s: "#CBD4E0", // bóng áo choàng
+        r: "#C0392B", // găng & bốt đỏ
+        g: "#C8A23E", // khóa thắt lưng vàng đồng
+        b: "#2B303A", // thắt lưng & nút áo choàng
       },
-      accent: PALETTE.orchid,
-      speed: 132,
-      jumpPower: 250,
       skills: {
         basic: {
-          name: "Vuốt Bóng Đêm",
-          desc: "Tạo vệt móng vuốt tím sắc lẹm phía trước mặt.",
-          color: PALETTE.orchid,
-          damage: 12,
-          type: "slash",
+          name: "Đấm",
+          key: "V",
+          cooldown: 0.28,
+          damage: 11,
+          desc: "Không hồi chiêu (nhịp 0.28s). Cú đấm cận chiến nhanh, trúng đối thủ mất 11 máu.",
+          color: PALETTE.saitamaRed,
+          type: "punch",
         },
         special: {
-          name: "Cầu Hư Không",
-          desc: "Phóng quả cầu bóng tối phát nổ khi chạm mục tiêu.",
+          name: "Phình To",
+          key: "B",
+          cooldown: 7.0,
+          damage: 24,
+          desc: "Hồi 7s. Nắm đấm to gấp 5 lần lao từ trên cao đập thẳng xuống mặt đất, rung mạnh & gây 24 máu.",
           color: PALETTE.coral,
-          damage: 22,
-          type: "orb",
+          type: "giantFist",
         },
         ultimate: {
-          name: "Nhật Thực Phán Quyết",
-          desc: "Mặt trăng tím giáng xuống thiêu đốt toàn bộ vùng phía trước.",
-          color: PALETTE.orchid,
-          damage: 40,
-          type: "pillar",
+          name: "Búng Tay",
+          key: "N",
+          cooldown: 9.0,
+          damage: 7,
+          desc: "Hồi 9s. Tạo sóng âm cực mạnh khiến đối thủ văng xa, mất 7 máu và bị CHOÁNG không thể ra chiêu trong 3s.",
+          color: PALETTE.gold,
+          type: "flick",
         },
       },
       frames: {
         idle0: [
           ".....kkkkkk.....",
-          "...kkhhhhhhkk...",
-          "..khhbbbbbbhhk..",
-          "...kksssssskk...",
-          "...kskwsswksk...",
-          "....kaaaaaak..w.",
-          "...kaabbbbaak.b.",
-          "..kaabccccbaakb.",
-          "..k.kaaaaaak..b.",
-          "...kaabbbbaak...",
-          "..kkaa....aakk..",
-          "..kkk......kkk..",
+          "....kpphhppk....",
+          "....kpkppkpk....",
+          "....kppppppk....",
+          "...kbwwwwwwbk...",
+          "..wsbyyyyyybsw..",
+          "..wsryyggyyrsw..",
+          "..wsryyyyyyrsw..",
+          "..ws.kbbgbbk.w..",
+          "..w..kyy.yyk.w..",
+          ".....kdy.ydk....",
+          ".....krr.rrk....",
+          ".....krr.rrk....",
+          ".....kkk.kkk....",
         ],
         idle1: [
           "................",
           ".....kkkkkk.....",
-          "...kkhhhhhhkk...",
-          "..khhbbbbbbhhk..",
-          "...kksssssskk...",
-          "...kskwsswksk.w.",
-          "....kaaaaaak..b.",
-          "...kaabbbbaak.b.",
-          "..kaabccccbaakb.",
-          "..k.kaaaaaak....",
-          "...kaabbbbaak...",
-          "..kkaa....aakk..",
+          "....kpphhppk....",
+          "....kpkppkpk....",
+          "....kppppppk....",
+          "...kbwwwwwwbk...",
+          "..wsbyyyyyybsw..",
+          "..wsryyggyyrsw..",
+          "..wsryyyyyyrsw..",
+          "..ws.kbbgbbk.w..",
+          "..w..kyy.yyk.w..",
+          ".....krr.rrk....",
+          ".....krr.rrk....",
+          ".....kkk.kkk....",
+        ],
+        walk0: [
+          ".....kkkkkk.....",
+          "....kpphhppk....",
+          "....kpkppkpk....",
+          "....kppppppk....",
+          "...kbwwwwwwbk...",
+          ".wwsbyyyyyybs...",
+          ".ws.ryyyyyyr....",
+          ".w...kbbgbbk....",
+          "....kyy..yyk....",
+          "...kdy....ydk...",
+          "...krr....rrk...",
+          "...kkk....rrk...",
+          "..........kkk...",
+          "................",
+        ],
+        walk1: [
+          ".....kkkkkk.....",
+          "....kpphhppk....",
+          "....kpkppkpk....",
+          "....kppppppk....",
+          "...kbwwwwwwbk...",
+          ".wwsbyyyyyybs...",
+          ".ws.ryyyyyyr....",
+          ".w...kbbgbbk....",
+          ".....kyy.yyk....",
+          "....krr...kdy...",
+          "....kkk...krrk..",
+          "..........kkkk..",
+          "................",
+          "................",
         ],
         attack: [
           ".....kkkkkk.....",
-          "...kkhhhhhhkk...",
-          "..khhbbbbbbhhk..",
-          "...kksssssskk...",
-          "...kskwsswksk...",
-          "....kaaaaaak..cc",
-          "...kaabbbbaakcwc",
-          "..kaabccccbaakcc",
-          "...kaaaaaak...b.",
-          "...kaabbbbaak...",
-          "..kkaa...aakk...",
-          "..kkk.....kkk...",
+          "....kpphhppk....",
+          "....kpkppkpk....",
+          "....kppppppk....",
+          "...kbwwwwwwbk...",
+          ".wwsbyyyyyyykk..",
+          ".ws.ryyyyyyrrrkk",
+          ".w..kbbgbbkrrrrk",
+          "....kyy..yykrrk.",
+          "....kdy..ydkkk..",
+          "...krr....rrk...",
+          "...kkk....kkk...",
+          "................",
+          "................",
+        ],
+        hurt: [
+          "................",
+          "....kkkkkk......",
+          "...kpphhppk.....",
+          "...kpkppkpk.....",
+          "...kppppppk.....",
+          "..kbwwwwwwbk....",
+          ".wwsbyyyyyybsw..",
+          ".ws.ryyyyyyrs...",
+          "..w.kbbgbbk.....",
+          "....kyy.yyk.....",
+          "....krr.rrk.....",
+          "...krr...rrk....",
+          "...kkk...kkk....",
+          "................",
         ],
       },
     },
   ];
-
-  // Fix tiny color key alias for Vex's 'g' -> gold
-  CHARACTERS[1].colors.g = "#F7D284";
 
   const ARENAS = [
     { id: "sunset_peak", name: "Đỉnh Hoàng Hôn Tím", unlocked: true },
@@ -510,45 +617,11 @@
     { id: "shadow_forest", name: "Rừng Bóng Đêm", unlocked: false },
   ];
 
-  // === Bộ nhớ đệm sprite optional từ assets/ (fallback sang ma trận pixel) ===
-  const externalSprites = new Map();
-  function tryLoadOptionalAsset(charId) {
-    if (externalSprites.has(charId)) return;
-    externalSprites.set(charId, { img: null, ready: false });
-    const img = new Image();
-    img.onload = () => {
-      externalSprites.set(charId, { img, ready: true });
-    };
-    img.onerror = () => {
-      // Giữ procedural pixel sprite fallback, không crash
-      externalSprites.set(charId, { img: null, ready: false });
-    };
-    img.src = `assets/${charId}.png`;
-  }
-  CHARACTERS.forEach((c) => tryLoadOptionalAsset(c.id));
-
   function getChar(id) {
     return CHARACTERS.find((c) => c.id === id) || CHARACTERS[0];
   }
 
-  function drawPixelSprite(targetCtx, char, frameKey, x, y, scale, flipX = false) {
-    const ext = externalSprites.get(char.id);
-    if (ext && ext.ready && ext.img) {
-      targetCtx.save();
-      targetCtx.imageSmoothingEnabled = false;
-      const w = 16 * scale;
-      const h = 12 * scale;
-      if (flipX) {
-        targetCtx.translate(Math.round(x + w), Math.round(y));
-        targetCtx.scale(-1, 1);
-        targetCtx.drawImage(ext.img, 0, 0, w, h);
-      } else {
-        targetCtx.drawImage(ext.img, Math.round(x), Math.round(y), w, h);
-      }
-      targetCtx.restore();
-      return;
-    }
-
+  function drawFighterSprite(targetCtx, char, frameKey, x, y, scale, flipX = false, flashWhite = false) {
     const matrix = char.frames[frameKey] || char.frames.idle0;
     const rows = matrix.length;
     const cols = matrix[0].length;
@@ -558,19 +631,38 @@
       for (let c = 0; c < cols; c++) {
         const ch = rowStr[c];
         if (ch === "." || ch === " ") continue;
-        const color = char.colors[ch];
+        const color = flashWhite ? "#FFFFFF" : char.colors[ch];
         if (!color) continue;
         targetCtx.fillStyle = color;
         const drawCol = flipX ? cols - 1 - c : c;
         targetCtx.fillRect(
           Math.round(x + drawCol * scale),
           Math.round(y + r * scale),
-          scale,
-          scale
+          Math.ceil(scale),
+          Math.ceil(scale)
         );
       }
     }
     targetCtx.restore();
+  }
+
+  function drawPixelPortrait(targetCanvas, charId) {
+    const tCtx = targetCanvas.getContext("2d");
+    tCtx.imageSmoothingEnabled = false;
+    tCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
+
+    const cached = assetPixelCache.get(charId);
+    if (cached && cached.ready && cached.canvas && !cached.tainted) {
+      tCtx.drawImage(cached.canvas, 0, 0, targetCanvas.width, targetCanvas.height);
+      return;
+    }
+
+    // Fallback an toàn về sprite pixel chính xác
+    const char = getChar(charId);
+    const scale = Math.max(2, Math.floor(targetCanvas.width / 18));
+    const offsetX = Math.floor((targetCanvas.width - 16 * scale) / 2);
+    const offsetY = Math.floor((targetCanvas.height - 14 * scale) / 2);
+    drawFighterSprite(tCtx, char, "idle0", offsetX, offsetY, scale, false, false);
   }
 
   // === DOM References ===
@@ -582,18 +674,34 @@
   const battleHud = document.getElementById("battleHud");
   const hudP1Name = document.getElementById("hudP1Name");
   const hudP1Tag = document.getElementById("hudP1Tag");
+  const hudP1Hp = document.getElementById("hudP1Hp");
+  const hudP1HpText = document.getElementById("hudP1HpText");
+  const hudP1Cd1 = document.getElementById("hudP1Cd1");
+  const hudP1Cd2 = document.getElementById("hudP1Cd2");
+  const hudP1Statuses = document.getElementById("hudP1Statuses");
+
   const hudP2Name = document.getElementById("hudP2Name");
   const hudP2Tag = document.getElementById("hudP2Tag");
+  const hudP2Hp = document.getElementById("hudP2Hp");
+  const hudP2HpText = document.getElementById("hudP2HpText");
+  const hudP2Cd1 = document.getElementById("hudP2Cd1");
+  const hudP2Cd2 = document.getElementById("hudP2Cd2");
+  const hudP2Statuses = document.getElementById("hudP2Statuses");
+
   const hudTimer = document.getElementById("hudTimer");
   const stageHint = document.getElementById("stageHint");
+  const touchControls = document.getElementById("touchControls");
 
   const menuScreen = document.getElementById("menuScreen");
   const modeScreen = document.getElementById("modeScreen");
   const selectScreen = document.getElementById("selectScreen");
   const shopScreen = document.getElementById("shopScreen");
   const settingsScreen = document.getElementById("settingsScreen");
+  const starterScreen = document.getElementById("starterScreen");
+  const starterGrid = document.getElementById("starterGrid");
   const pauseScreen = document.getElementById("pauseScreen");
   const gameOverScreen = document.getElementById("gameOverScreen");
+  const gameOverStats = document.getElementById("gameOverStats");
 
   const menuCoinsEl = document.getElementById("menuCoins");
   const shopCoinsEl = document.getElementById("shopCoins");
@@ -626,35 +734,31 @@
   let menuView = MENU_VIEW.HOME;
   let gameMode = "cpu"; // "cpu" | "pvp"
   let aiDifficulty = "normal"; // "easy" | "normal" | "hard"
-  let pickTarget = "p1"; // "p1" | "p2"
-  let selectedP1Id = "kael";
-  let selectedP2Id = "nyx";
+  let pickTarget = "p1";
+  let selectedP1Id = saveData.starterChar || "doraemon";
+  let selectedP2Id = selectedP1Id === "doraemon" ? "saitama" : "doraemon";
   let selectedArenaId = "sunset_peak";
   let previewSkillKey = "basic";
 
   let lastTime = 0;
   let worldTime = 0;
-
-  // Rung khung hình (screen shake)
   let mainShakeTime = 0;
   let mainShakeMag = 0;
 
-  // Background stars & clouds & particles
-  const stars = Array.from({ length: 42 }, (_, i) => ({
+  // Background parallax
+  const stars = Array.from({ length: 44 }, (_, i) => ({
     x: (i * 73) % LOGIC_W,
     y: (i * 31) % 130,
     size: i % 5 === 0 ? 2 : 1,
     phase: i * 0.9,
   }));
-
   const clouds = [
-    { x: 30, y: 46, w: 68, h: 12, speed: 6 },
-    { x: 190, y: 30, w: 86, h: 14, speed: 4.2 },
-    { x: 350, y: 62, w: 58, h: 10, speed: 7.5 },
-    { x: 110, y: 86, w: 52, h: 9, speed: 5.1 },
+    { x: 30, y: 44, w: 68, h: 12, speed: 6 },
+    { x: 190, y: 28, w: 86, h: 14, speed: 4.2 },
+    { x: 350, y: 60, w: 58, h: 10, speed: 7.5 },
+    { x: 110, y: 84, w: 52, h: 9, speed: 5.1 },
   ];
-
-  const ambientParticles = Array.from({ length: 22 }, (_, i) => ({
+  const ambientParticles = Array.from({ length: 20 }, (_, i) => ({
     x: (i * 41) % LOGIC_W,
     y: (i * 29) % LOGIC_H,
     vx: -6 - (i % 4) * 3,
@@ -663,14 +767,20 @@
     color: i % 2 === 0 ? PALETTE.gold : PALETTE.peach,
   }));
 
-  // === Đối tượng sân đấu Stage 1 (sẵn sàng mở rộng chiến đấu ở Giai đoạn 2) ===
-  const stageParticles = [];
-  const FIGHTER_H = 36;
-  const fighters = [
-    { id: "p1", x: 120, y: GROUND_Y - FIGHTER_H, vx: 0, vy: 0, facing: 1, grounded: true, charId: "kael", anim: 0 },
-    { id: "p2", x: 312, y: GROUND_Y - FIGHTER_H, vx: 0, vy: 0, facing: -1, grounded: true, charId: "nyx", anim: 0 },
-  ];
+  // === Biến trận đấu (reset sạch 100% mỗi trận) ===
+  let fighters = [];
+  let projectiles = [];
+  let beams = [];
+  let giantFists = [];
+  let sonicWaves = [];
+  let anywhereDoors = [];
+  let meleeEffects = [];
+  let particles = [];
+  let floatingTexts = [];
   let matchTimer = 99;
+  let aiThinkTimer = 0;
+  let aiDoorDelay = 0;
+  let aiAction = { move: 0, jump: false };
 
   // === Mini-canvas Preview Skill State ===
   const previewState = {
@@ -678,20 +788,27 @@
     skillTimer: 0,
     activeSkill: null,
     attackerOffsetX: 0,
+    dummyScale: 1,
+    dummyShrinkTimer: 0,
+    dummyStunTimer: 0,
     dummyShake: 0,
     dummyFlash: 0,
+    dummyOffsetX: 0,
     shakeTime: 0,
     shakeMag: 0,
+    door: null,
+    buffDouble: false,
+    giantFist: null,
     projectiles: [],
+    beams: [],
+    sonicWaves: [],
     particles: [],
     floatingTexts: [],
-    pillars: [],
   };
 
-  // === Cấu hình Canvas theo devicePixelRatio ===
+  // === Resize Canvas theo devicePixelRatio ===
   function resizeCanvases() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-
     canvas.width = Math.round(LOGIC_W * dpr);
     canvas.height = Math.round(LOGIC_H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
@@ -702,19 +819,16 @@
     pCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
     pCtx.imageSmoothingEnabled = false;
   }
-
   window.addEventListener("resize", resizeCanvases);
   resizeCanvases();
 
-  // === Hiệu ứng rung (Screen Shake + Vibrate) ===
+  // === Rung màn hình (tôn trọng Cài đặt) ===
   function triggerMainShake(magnitude = 5, duration = 0.16) {
     if (!saveData.settings.shakeEnabled) return;
     mainShakeMag = Math.max(mainShakeMag, magnitude);
     mainShakeTime = Math.max(mainShakeTime, duration);
     if (navigator.vibrate) {
-      try {
-        navigator.vibrate(Math.round(duration * 1000 * 0.5));
-      } catch {}
+      try { navigator.vibrate(Math.round(duration * 1000 * 0.5)); } catch {}
     }
   }
 
@@ -731,6 +845,7 @@
     selectScreen.classList.add("hidden");
     shopScreen.classList.add("hidden");
     settingsScreen.classList.add("hidden");
+    starterScreen.classList.add("hidden");
     pauseScreen.classList.add("hidden");
     gameOverScreen.classList.add("hidden");
   }
@@ -745,6 +860,7 @@
     menuView = view;
     battleHud.classList.add("hidden");
     stageHint.classList.add("hidden");
+    touchControls.classList.add("hidden");
     hideAllScreens();
     syncCoinDisplays();
 
@@ -760,6 +876,56 @@
       settingsScreen.classList.remove("hidden");
       syncSettingsUI();
     }
+  }
+
+  function showStarterPicker() {
+    hideAllScreens();
+    starterGrid.innerHTML = "";
+
+    ["doraemon", "saitama"].forEach((charId) => {
+      const char = getChar(charId);
+      const card = document.createElement("div");
+      card.className = "starter-card";
+
+      const portrait = document.createElement("canvas");
+      portrait.width = 84;
+      portrait.height = 84;
+      portrait.className = "starter-portrait";
+      drawPixelPortrait(portrait, charId);
+
+      const title = document.createElement("h3");
+      title.textContent = char.name.toUpperCase();
+
+      const skillsBox = document.createElement("div");
+      skillsBox.className = "starter-skills";
+      skillsBox.innerHTML = `
+        <div><strong>V:</strong> ${char.skills.basic.name} (${char.skills.basic.damage} HP)</div>
+        <div><strong>B:</strong> ${char.skills.special.name}</div>
+        <div><strong>N:</strong> ${char.skills.ultimate.name}</div>
+      `;
+
+      const pickBtn = document.createElement("button");
+      pickBtn.type = "button";
+      pickBtn.className = charId === "doraemon" ? "px-btn px-btn-primary" : "px-btn px-btn-gold";
+      pickBtn.textContent = `CHỌN ${char.name.toUpperCase()}`;
+      pickBtn.addEventListener("click", () => {
+        AudioFX.ultimate();
+        saveData.starterPicked = true;
+        saveData.starterChar = charId;
+        selectedP1Id = charId;
+        selectedP2Id = charId === "doraemon" ? "saitama" : "doraemon";
+        persistSave();
+        setMenuView(MENU_VIEW.HOME);
+      });
+
+      card.appendChild(portrait);
+      card.appendChild(title);
+      card.appendChild(skillsBox);
+      card.appendChild(pickBtn);
+      starterGrid.appendChild(card);
+    });
+
+    starterScreen.classList.remove("hidden");
   }
 
   function syncSettingsUI() {
@@ -785,7 +951,6 @@
     tabPickP1.classList.toggle("active", pickTarget === "p1");
     tabPickP2.classList.toggle("active", pickTarget === "p2");
 
-    // Vẽ danh sách 4 nhân vật
     charGridEl.innerHTML = "";
     CHARACTERS.forEach((char) => {
       const card = document.createElement("button");
@@ -798,16 +963,14 @@
       thumb.width = 48;
       thumb.height = 48;
       thumb.className = "char-thumb";
-      const tCtx = thumb.getContext("2d");
-      tCtx.imageSmoothingEnabled = false;
-      drawPixelSprite(tCtx, char, "idle0", 4, 9, 2.5, false);
+      drawPixelPortrait(thumb, char.id);
 
       const info = document.createElement("div");
       info.className = "char-info";
       info.innerHTML = `
         <span class="char-uni">${char.universe}</span>
         <span class="char-name">${char.name}</span>
-        <span class="char-title">${char.role}</span>
+        <span class="char-title">${char.role} · 100 HP</span>
       `;
 
       const badges = document.createElement("div");
@@ -828,22 +991,16 @@
       card.appendChild(thumb);
       card.appendChild(info);
       card.appendChild(badges);
-
       card.addEventListener("click", () => {
         AudioFX.select();
-        if (pickTarget === "p1") {
-          selectedP1Id = char.id;
-        } else {
-          selectedP2Id = char.id;
-        }
+        if (pickTarget === "p1") selectedP1Id = char.id;
+        else selectedP2Id = char.id;
         renderSelectUI();
         triggerSkillPreview(previewSkillKey, false);
       });
-
       charGridEl.appendChild(card);
     });
 
-    // Vẽ danh sách bản đồ
     arenaGridEl.innerHTML = "";
     ARENAS.forEach((arena) => {
       const btn = document.createElement("button");
@@ -853,10 +1010,7 @@
       if (!arena.unlocked) btn.classList.add("locked");
       btn.innerHTML = `<span>${arena.name}</span><span>${arena.unlocked ? "✓" : "🔒"}</span>`;
       btn.addEventListener("click", () => {
-        if (!arena.unlocked) {
-          AudioFX.uiBack();
-          return;
-        }
+        if (!arena.unlocked) { AudioFX.uiBack(); return; }
         AudioFX.uiClick();
         selectedArenaId = arena.id;
         renderSelectUI();
@@ -864,14 +1018,13 @@
       arenaGridEl.appendChild(btn);
     });
 
-    // Thông tin preview hiện tại
     const activeChar = getChar(pickTarget === "p1" ? selectedP1Id : selectedP2Id);
     previewUniverse.textContent = activeChar.universe.toUpperCase();
     previewName.textContent = activeChar.name;
-    previewRole.textContent = activeChar.role;
-    skillNameBasic.textContent = activeChar.skills.basic.name;
-    skillNameSpecial.textContent = activeChar.skills.special.name;
-    skillNameUltimate.textContent = activeChar.skills.ultimate.name;
+    previewRole.textContent = `${activeChar.role} · 100 HP`;
+    skillNameBasic.textContent = `${activeChar.skills.basic.name}`;
+    skillNameSpecial.textContent = `${activeChar.skills.special.name}`;
+    skillNameUltimate.textContent = `${activeChar.skills.ultimate.name}`;
     previewDesc.textContent = activeChar.skills[previewSkillKey].desc;
 
     document.querySelectorAll(".skill-btn").forEach((b) => {
@@ -882,17 +1035,16 @@
     matchP2Name.textContent = getChar(selectedP2Id).name;
   }
 
-  // === Trigger Preview Skill trên Mini-Canvas ===
+  // === Preview Skill trên mini-canvas (sát 100% chiêu thật) ===
   function spawnPreviewParticles(x, y, color, count, speed = 75) {
     for (let i = 0; i < count; i++) {
       const angle = (Math.PI * 2 * i) / count + Math.random() * 0.4;
-      const spd = speed * (0.5 + Math.random() * 0.8);
+      const spd = speed * (0.45 + Math.random() * 0.75);
       previewState.particles.push({
-        x,
-        y,
+        x, y,
         vx: Math.cos(angle) * spd,
         vy: Math.sin(angle) * spd - 20,
-        size: Math.random() > 0.45 ? 3 : 2,
+        size: Math.random() > 0.4 ? 3 : 2,
         life: 0.35 + Math.random() * 0.25,
         maxLife: 0.6,
         color,
@@ -905,106 +1057,134 @@
     const char = getChar(pickTarget === "p1" ? selectedP1Id : selectedP2Id);
     const skill = char.skills[skillKey];
 
-    previewState.activeSkill = { key: skillKey, type: skill.type, color: skill.color, damage: skill.damage };
-    previewState.skillTimer = skillKey === "ultimate" ? 0.95 : skillKey === "special" ? 0.7 : 0.45;
+    previewState.activeSkill = { key: skillKey, type: skill.type };
+    previewState.skillTimer = skillKey === "ultimate" ? 1.15 : 0.75;
     previewState.projectiles = [];
-    previewState.pillars = [];
+    previewState.beams = [];
+    previewState.sonicWaves = [];
+    previewState.giantFist = null;
     previewState.attackerOffsetX = 0;
 
     previewDesc.textContent = skill.desc;
-    previewSkillToast.textContent = `${skill.name} · ${skill.damage} DMG`;
+    previewSkillToast.textContent = `${skill.name}${skill.damage ? ` · ${skill.damage} HP` : ""}`;
     document.querySelectorAll(".skill-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.skill === skillKey);
     });
 
-    if (skill.type === "slash" || skill.type === "punch") {
-      if (playSound) AudioFX.slash();
-      previewState.attackerOffsetX = 112;
-      previewState.dummyShake = 0.22;
-      previewState.dummyFlash = 0.14;
-      spawnPreviewParticles(232, 108, skill.color, 12, 80);
-      previewState.floatingTexts.push({ x: 232, y: 84, text: `-${skill.damage}`, color: PALETTE.gold, life: 0.75 });
-      triggerPreviewShake(3.2, 0.12);
-    } else if (skill.type === "wave" || skill.type === "beam" || skill.type === "shuriken" || skill.type === "orb") {
-      if (playSound) AudioFX.beam();
+    if (skill.type === "cannon") {
+      const empowered = previewState.buffDouble;
+      previewState.buffDouble = false;
+      if (playSound) AudioFX.cannon(empowered);
       previewState.projectiles.push({
-        x: 108,
-        y: 108,
-        vx: skill.type === "beam" ? 310 : 210,
-        type: skill.type,
-        color: skill.color,
-        hit: false,
-        damage: skill.damage,
+        x: 98, y: 108, vx: empowered ? 245 : 210,
+        r: empowered ? 10 : 6,
+        empowered,
+        dmg: empowered ? 14 : 7,
       });
-    } else if (skill.type === "pillar") {
-      if (playSound) AudioFX.ultimate();
-      [182, 214, 246].forEach((px, idx) => {
-        previewState.pillars.push({ x: px, delay: idx * 0.1, timer: 0.52, color: skill.color, hit: false, damage: skill.damage });
-      });
-      triggerPreviewShake(5.5, 0.22);
-    } else if (skill.type === "burst") {
-      if (playSound) AudioFX.ultimate();
-      spawnPreviewParticles(226, 106, PALETTE.coral, 24, 115);
-      spawnPreviewParticles(226, 106, PALETTE.gold, 16, 85);
-      previewState.dummyShake = 0.35;
-      previewState.dummyFlash = 0.2;
-      previewState.floatingTexts.push({ x: 226, y: 74, text: `-${skill.damage}!`, color: PALETTE.gold, life: 0.9 });
-      triggerPreviewShake(5.5, 0.22);
-    } else if (skill.type === "meteor") {
-      if (playSound) AudioFX.ultimate();
-      [195, 222, 248].forEach((px, idx) => {
-        previewState.projectiles.push({
-          x: px - 24,
-          y: -18 - idx * 24,
-          vx: 45,
-          vy: 235,
-          type: "meteor",
-          color: idx % 2 === 0 ? PALETTE.gold : PALETTE.peach,
-          hit: false,
-          damage: Math.round(skill.damage / 3),
-        });
-      });
-      triggerPreviewShake(4.8, 0.2);
+    } else if (skill.type === "shrink") {
+      if (playSound) AudioFX.shrink();
+      previewState.beams.push({ x: 96, y: 106, w: 150, timer: 0.36, hit: false });
+    } else if (skill.type === "door") {
+      if (!previewState.door) {
+        if (playSound) AudioFX.doorOpen();
+        previewState.door = { x: 145, y: 92, vx: 72, vy: 28, timer: 4.5 };
+        previewState.floatingTexts.push({ x: 150, y: 78, text: "BẤM N LẦN 2!", color: PALETTE.doorPink, life: 1.0 });
+      } else {
+        if (playSound) AudioFX.teleport();
+        spawnPreviewParticles(previewState.door.x + 12, previewState.door.y + 18, PALETTE.doorPink, 14, 80);
+        previewState.attackerOffsetX = Math.max(0, previewState.door.x - 54);
+        previewState.door = null;
+        previewState.buffDouble = true;
+        previewState.floatingTexts.push({ x: 120, y: 74, text: "BUFF x2 (14 HP)!", color: PALETTE.gold, life: 1.05 });
+        triggerPreviewShake(3.2, 0.12);
+      }
+    } else if (skill.type === "punch") {
+      if (playSound) AudioFX.punch();
+      previewState.attackerOffsetX = 114;
+      previewState.dummyShake = 0.2;
+      previewState.dummyFlash = 0.15;
+      spawnPreviewParticles(230, 108, PALETTE.saitamaRed, 12, 85);
+      previewState.floatingTexts.push({ x: 230, y: 80, text: "-11", color: PALETTE.gold, life: 0.75 });
+      triggerPreviewShake(3.4, 0.12);
+    } else if (skill.type === "giantFist") {
+      if (playSound) AudioFX.giantImpact();
+      previewState.giantFist = { x: 204, y: -48, targetY: 74, hit: false, timer: 0.9 };
+    } else if (skill.type === "flick") {
+      if (playSound) AudioFX.flick();
+      previewState.sonicWaves.push({ x: 96, y: 106, vx: 220, r: 8, hit: false });
     }
   }
 
-  // === Khởi tạo / Reset trận đấu (sạch sẽ mọi biến) ===
-  function resetMatch() {
-    const p1Char = getChar(selectedP1Id);
-    const p2Char = getChar(selectedP2Id);
+  // === Tạo Fighter & Reset trận đấu sạch sẽ 100% ===
+  function createFighter(id, charId, x, facing) {
+    const ch = getChar(charId);
+    return {
+      id,
+      charId: ch.id,
+      x,
+      y: GROUND_Y - 40,
+      vx: 0,
+      vy: 0,
+      baseW: 40,
+      baseH: 40,
+      facing,
+      grounded: true,
+      hp: MAX_HP,
+      maxHp: MAX_HP,
+      basicCd: 0,
+      skill1Cd: 0,
+      skill2Cd: 0,
+      attackAnimTimer: 0,
+      hurtTimer: 0,
+      blinkTimer: 0,
+      stunTimer: 0,
+      shrinkTimer: 0,
+      buffDoubleShot: false,
+      animTime: 0,
+      // Thống kê
+      damageDealt: 0,
+      hitsLanded: 0,
+    };
+  }
 
-    fighters[0] = {
-      id: "p1",
-      x: 112,
-      y: GROUND_Y - FIGHTER_H,
-      vx: 0,
-      vy: 0,
-      facing: 1,
-      grounded: true,
-      charId: p1Char.id,
-      anim: 0,
+  function getFighterRect(f) {
+    const scale = f.shrinkTimer > 0 ? 0.6 : 1.0;
+    const w = f.baseW * scale;
+    const h = f.baseH * scale;
+    return {
+      x: f.x + (f.baseW - w) / 2,
+      y: f.y + (f.baseH - h),
+      w,
+      h,
+      scale,
     };
-    fighters[1] = {
-      id: "p2",
-      x: 320,
-      y: GROUND_Y - FIGHTER_H,
-      vx: 0,
-      vy: 0,
-      facing: -1,
-      grounded: true,
-      charId: p2Char.id,
-      anim: 0,
-    };
-    stageParticles.length = 0;
+  }
+
+  function resetMatch() {
+    fighters = [
+      createFighter("p1", selectedP1Id, 96, 1),
+      createFighter("p2", selectedP2Id, LOGIC_W - 136, -1),
+    ];
+    projectiles = [];
+    beams = [];
+    giantFists = [];
+    sonicWaves = [];
+    anywhereDoors = [];
+    meleeEffects = [];
+    particles = [];
+    floatingTexts = [];
     matchTimer = 99;
+    aiThinkTimer = 0;
+    aiDoorDelay = 0;
+    aiAction = { move: 0, jump: false };
     mainShakeTime = 0;
     mainShakeMag = 0;
 
-    hudP1Name.textContent = p1Char.name.toUpperCase();
+    hudP1Name.textContent = getChar(selectedP1Id).name.toUpperCase();
     hudP1Tag.textContent = "P1";
-    hudP2Name.textContent = p2Char.name.toUpperCase();
+    hudP2Name.textContent = getChar(selectedP2Id).name.toUpperCase();
     hudP2Tag.textContent = gameMode === "cpu" ? "CPU" : "P2";
-    hudTimer.textContent = String(matchTimer);
+    syncBattleHUD();
   }
 
   function startMatch() {
@@ -1013,6 +1193,7 @@
     hideAllScreens();
     battleHud.classList.remove("hidden");
     stageHint.classList.remove("hidden");
+    touchControls.classList.remove("hidden");
     state = GAME_STATE.PLAYING;
     lastTime = performance.now();
   }
@@ -1030,44 +1211,284 @@
     }
   }
 
-  function openGameOver(winnerText) {
+  function finishMatch(winnerIndex) {
+    if (state === GAME_STATE.GAME_OVER) return;
     state = GAME_STATE.GAME_OVER;
-    document.getElementById("winnerTitle").textContent = winnerText;
+    touchControls.classList.add("hidden");
+    const p1 = fighters[0];
+    const p2 = fighters[1];
+    const p1Name = getChar(p1.charId).name;
+    const p2Name = getChar(p2.charId).name;
+
+    let title = "HÒA NHAU!";
+    if (winnerIndex === 0) title = `${p1Name.toUpperCase()} (P1) CHIẾN THẮNG!`;
+    if (winnerIndex === 1) title = `${p2Name.toUpperCase()} (${gameMode === "cpu" ? "CPU" : "P2"}) CHIẾN THẮNG!`;
+
+    document.getElementById("winnerTitle").textContent = title;
+    document.getElementById("gameOverMsg").textContent = `Còn lại ${Math.ceil(matchTimer)}s · Reset sạch 100% khi bấm Chơi lại.`;
+    gameOverStats.innerHTML = `
+      <div class="go-stat-box"><span>P1 · ${p1Name}</span><strong>${p1.damageDealt} DMG · ${p1.hitsLanded} đòn</strong></div>
+      <div class="go-stat-box"><span>${gameMode === "cpu" ? "CPU" : "P2"} · ${p2Name}</span><strong>${p2.damageDealt} DMG · ${p2.hitsLanded} đòn</strong></div>
+    `;
     hideAllScreens();
     gameOverScreen.classList.remove("hidden");
-    AudioFX.select();
+    AudioFX.ultimate();
+  }
+
+  // === Hệ thống sát thương, hiệu ứng trúng đòn & trạng thái ===
+  function spawnParticles(x, y, color, count = 10, speed = 80) {
+    for (let i = 0; i < count; i++) {
+      const a = (Math.PI * 2 * i) / count + Math.random() * 0.45;
+      const spd = speed * (0.4 + Math.random() * 0.8);
+      particles.push({
+        x, y,
+        vx: Math.cos(a) * spd,
+        vy: Math.sin(a) * spd - 24,
+        size: Math.random() > 0.45 ? 3 : 2,
+        life: 0.28 + Math.random() * 0.26,
+        maxLife: 0.54,
+        color,
+      });
+    }
+  }
+
+  function addFloatingText(x, y, text, color = PALETTE.gold) {
+    floatingTexts.push({ x, y, text, color, life: 0.82, maxLife: 0.82 });
+  }
+
+  function applyDamage(attacker, defender, rawDamage, knockX = 0, knockY = -60, labelOverride = null) {
+    const dmgScale = attacker.shrinkTimer > 0 ? 0.5 : 1.0;
+    const finalDamage = Math.max(1, Math.round(rawDamage * dmgScale));
+
+    defender.hp = Math.max(0, defender.hp - finalDamage);
+    defender.hurtTimer = 0.24;
+    defender.blinkTimer = 0.46;
+    if (knockX !== 0) defender.vx = knockX;
+    if (knockY < 0 && defender.grounded) {
+      defender.vy = knockY;
+      defender.grounded = false;
+    } else if (knockY < -110) {
+      defender.vy = knockY;
+      defender.grounded = false;
+    }
+
+    attacker.damageDealt += finalDamage;
+    attacker.hitsLanded += 1;
+
+    const dr = getFighterRect(defender);
+    const dmgText = labelOverride || (dmgScale < 1 ? `-${finalDamage} (50%)` : `-${finalDamage}`);
+    addFloatingText(dr.x + dr.w / 2, dr.y - 6, dmgText, finalDamage >= 14 ? PALETTE.gold : PALETTE.peach);
+    spawnParticles(dr.x + dr.w / 2, dr.y + dr.h / 2, PALETTE.coral, finalDamage >= 14 ? 14 : 8, 88);
+    AudioFX.hurt();
+    triggerMainShake(finalDamage >= 20 ? 7.5 : finalDamage >= 14 ? 4.5 : 2.6, finalDamage >= 20 ? 0.22 : 0.12);
+
+    if (defender.hp <= 0) {
+      finishMatch(attacker.id === "p1" ? 0 : 1);
+    }
+  }
+
+  // === Thực thi 3 kỹ năng thật cho Doraemon & Saitama ===
+  function executeBasic(f) {
+    if (f.stunTimer > 0 || f.basicCd > 0) return false;
+    const char = getChar(f.charId);
+    f.basicCd = char.skills.basic.cooldown;
+    f.attackAnimTimer = 0.2;
+
+    const rect = getFighterRect(f);
+    if (f.charId === "doraemon") {
+      // Pháo đại bác (7 dmg, 14 dmg nếu có Buff x2 từ Cánh cửa thần kỳ)
+      const empowered = f.buffDoubleShot;
+      f.buffDoubleShot = false;
+      const dmg = empowered ? 14 : 7;
+      AudioFX.cannon(empowered);
+      projectiles.push({
+        ownerId: f.id,
+        x: f.facing > 0 ? rect.x + rect.w + 4 : rect.x - (empowered ? 16 : 10),
+        y: rect.y + rect.h * 0.45,
+        vx: f.facing * (empowered ? 295 : 255),
+        r: empowered ? 9 : 5.5,
+        dmg,
+        empowered,
+        life: 2.0,
+        hit: false,
+      });
+      if (empowered) {
+        addFloatingText(rect.x + rect.w / 2, rect.y - 14, "PHÁO x2!", PALETTE.gold);
+        triggerMainShake(3.2, 0.11);
+      }
+      return true;
+    } else {
+      // Saitama: Đấm cận chiến (11 dmg)
+      AudioFX.punch();
+      const range = 34 * rect.scale;
+      const hitRect = {
+        x: f.facing > 0 ? rect.x + rect.w - 4 : rect.x - range + 4,
+        y: rect.y + 4,
+        w: range,
+        h: rect.h - 4,
+      };
+      meleeEffects.push({
+        x: hitRect.x + hitRect.w / 2,
+        y: hitRect.y + hitRect.h / 2,
+        dir: f.facing,
+        color: PALETTE.saitamaRed,
+        timer: 0.14,
+      });
+      const target = fighters[f.id === "p1" ? 1 : 0];
+      if (rectsOverlap(hitRect, getFighterRect(target))) {
+        applyDamage(f, target, 11, f.facing * 120, -70);
+      }
+      return true;
+    }
+  }
+
+  function executeSkill1(f) {
+    if (f.stunTimer > 0 || f.skill1Cd > 0) return false;
+    const char = getChar(f.charId);
+    f.skill1Cd = char.skills.special.cooldown;
+    f.attackAnimTimer = 0.28;
+    const rect = getFighterRect(f);
+    const target = fighters[f.id === "p1" ? 1 : 0];
+
+    if (f.charId === "doraemon") {
+      // Đèn pin thu nhỏ: tia sáng chiếu về phía trước, trúng giảm size ~60% & -50% DMG trong 5s
+      AudioFX.shrink();
+      const beamW = 210;
+      const beamX = f.facing > 0 ? rect.x + rect.w : rect.x - beamW;
+      beams.push({
+        ownerId: f.id,
+        x: beamX,
+        y: rect.y + rect.h * 0.35,
+        w: beamW,
+        h: Math.max(12, rect.h * 0.45),
+        timer: 0.36,
+        hit: false,
+      });
+      return true;
+    } else {
+      // Saitama: Phình to — nắm đấm to gấp 5 lần lao từ trên cao xuống đất (24 dmg)
+      AudioFX.ultimate();
+      const targetRect = getFighterRect(target);
+      const fistW = 64;
+      const fistH = 44;
+      const aimX = clamp(targetRect.x + targetRect.w / 2 - fistW / 2, 16, LOGIC_W - fistW - 16);
+      giantFists.push({
+        ownerId: f.id,
+        x: aimX,
+        y: -70,
+        w: fistW,
+        h: fistH,
+        vy: 360,
+        hit: false,
+        groundedTimer: 0.36,
+        landed: false,
+      });
+      addFloatingText(aimX + fistW / 2, 54, "PHÌNH TO!", PALETTE.gold);
+      return true;
+    }
+  }
+
+  function executeSkill2(f) {
+    if (f.stunTimer > 0) return false;
+    const char = getChar(f.charId);
+    const rect = getFighterRect(f);
+
+    if (f.charId === "doraemon") {
+      // Cánh cửa thần kỳ: bấm 2 lần
+      const existingDoor = anywhereDoors.find((d) => d.ownerId === f.id);
+      if (existingDoor) {
+        // Lần 2: Teleport ngay tới cửa + Buff x2 cho đòn Pháo kế tiếp
+        AudioFX.teleport();
+        spawnParticles(rect.x + rect.w / 2, rect.y + rect.h / 2, PALETTE.doorPink, 14, 90);
+        f.x = clamp(existingDoor.x, 12, LOGIC_W - f.baseW - 12);
+        f.y = clamp(existingDoor.y, 64, GROUND_Y - f.baseH);
+        f.vy = 0;
+        f.grounded = f.y >= GROUND_Y - f.baseH - 1;
+        f.buffDoubleShot = true;
+        f.skill2Cd = char.skills.ultimate.cooldown;
+        anywhereDoors = anywhereDoors.filter((d) => d !== existingDoor);
+        spawnParticles(f.x + f.baseW / 2, f.y + f.baseH / 2, PALETTE.gold, 16, 95);
+        addFloatingText(f.x + f.baseW / 2, f.y - 10, "BUFF x2 PHÁO!", PALETTE.gold);
+        triggerMainShake(3.8, 0.14);
+        return true;
+      }
+
+      if (f.skill2Cd > 0) return false;
+      // Lần 1: Mở cánh cửa hồng mờ di chuyển ngẫu nhiên
+      AudioFX.doorOpen();
+      const startX = clamp(LOGIC_W * 0.5 + (Math.random() - 0.5) * 160, 28, LOGIC_W - 60);
+      const startY = clamp(GROUND_Y - 88 - Math.random() * 48, 68, GROUND_Y - 46);
+      anywhereDoors.push({
+        ownerId: f.id,
+        x: startX,
+        y: startY,
+        vx: (Math.random() > 0.5 ? 1 : -1) * 95,
+        vy: (Math.random() > 0.5 ? 1 : -1) * 48,
+        changeTimer: 0.9,
+        timer: 5.0,
+      });
+      addFloatingText(f.x + rect.w / 2, rect.y - 12, "BẤM N LẦN 2!", PALETTE.doorPink);
+      return true;
+    } else {
+      // Saitama: Búng tay — sóng âm knockback mạnh, 7 dmg, choáng 3s
+      if (f.skill2Cd > 0) return false;
+      f.skill2Cd = char.skills.ultimate.cooldown;
+      f.attackAnimTimer = 0.25;
+      AudioFX.flick();
+      sonicWaves.push({
+        ownerId: f.id,
+        x: f.facing > 0 ? rect.x + rect.w : rect.x,
+        y: rect.y + rect.h * 0.45,
+        vx: f.facing * 265,
+        dir: f.facing,
+        r: 10,
+        hit: false,
+        life: 1.5,
+      });
+      return true;
+    }
+  }
+
+  // === Cập nhật HUD chiến đấu ===
+  function syncBattleHUD() {
+    if (!fighters.length) return;
+    const [p1, p2] = fighters;
+    const c1 = getChar(p1.charId);
+    const c2 = getChar(p2.charId);
+
+    hudP1Hp.style.width = `${(p1.hp / MAX_HP) * 100}%`;
+    hudP1HpText.textContent = `${p1.hp}/${MAX_HP}`;
+    hudP1Cd1.style.width = `${(1 - p1.skill1Cd / c1.skills.special.cooldown) * 100}%`;
+    hudP1Cd2.style.width = `${(1 - p1.skill2Cd / c1.skills.ultimate.cooldown) * 100}%`;
+
+    hudP2Hp.style.width = `${(p2.hp / MAX_HP) * 100}%`;
+    hudP2HpText.textContent = `${p2.hp}/${MAX_HP}`;
+    hudP2Cd1.style.width = `${(1 - p2.skill1Cd / c2.skills.special.cooldown) * 100}%`;
+    hudP2Cd2.style.width = `${(1 - p2.skill2Cd / c2.skills.ultimate.cooldown) * 100}%`;
+
+    hudP1Statuses.innerHTML = buildStatusHtml(p1);
+    hudP2Statuses.innerHTML = buildStatusHtml(p2);
+    hudTimer.textContent = String(Math.max(0, Math.ceil(matchTimer)));
+  }
+
+  function buildStatusHtml(f) {
+    const out = [];
+    if (f.stunTimer > 0) out.push(`<span class="st-badge st-stun">CHOÁNG ${f.stunTimer.toFixed(1)}s</span>`);
+    if (f.shrinkTimer > 0) out.push(`<span class="st-badge st-shrink">NHỎ ${f.shrinkTimer.toFixed(1)}s</span>`);
+    if (f.buffDoubleShot) out.push(`<span class="st-badge st-buff">x2 PHÁO</span>`);
+    if (anywhereDoors.some((d) => d.ownerId === f.id)) out.push(`<span class="st-badge st-door">CỬA MỞ</span>`);
+    return out.join("");
   }
 
   // === Gắn sự kiện UI ===
-  document.getElementById("btnMenuPlay").addEventListener("click", () => {
-    AudioFX.uiClick();
-    setMenuView(MENU_VIEW.MODE);
-  });
-  document.getElementById("btnMenuShop").addEventListener("click", () => {
-    AudioFX.uiClick();
-    setMenuView(MENU_VIEW.SHOP);
-  });
-  document.getElementById("btnMenuSettings").addEventListener("click", () => {
-    AudioFX.uiClick();
-    setMenuView(MENU_VIEW.SETTINGS);
-  });
+  document.getElementById("btnMenuPlay").addEventListener("click", () => { AudioFX.uiClick(); setMenuView(MENU_VIEW.MODE); });
+  document.getElementById("btnMenuShop").addEventListener("click", () => { AudioFX.uiClick(); setMenuView(MENU_VIEW.SHOP); });
+  document.getElementById("btnMenuSettings").addEventListener("click", () => { AudioFX.uiClick(); setMenuView(MENU_VIEW.SETTINGS); });
 
-  document.getElementById("btnModeBack").addEventListener("click", () => {
-    AudioFX.uiBack();
-    setMenuView(MENU_VIEW.HOME);
-  });
-  document.getElementById("btnSelectBack").addEventListener("click", () => {
-    AudioFX.uiBack();
-    setMenuView(MENU_VIEW.MODE);
-  });
-  document.getElementById("btnShopBack").addEventListener("click", () => {
-    AudioFX.uiBack();
-    setMenuView(MENU_VIEW.HOME);
-  });
-  document.getElementById("btnSettingsBack").addEventListener("click", () => {
-    AudioFX.uiBack();
-    setMenuView(MENU_VIEW.HOME);
-  });
+  document.getElementById("btnModeBack").addEventListener("click", () => { AudioFX.uiBack(); setMenuView(MENU_VIEW.HOME); });
+  document.getElementById("btnSelectBack").addEventListener("click", () => { AudioFX.uiBack(); setMenuView(MENU_VIEW.MODE); });
+  document.getElementById("btnShopBack").addEventListener("click", () => { AudioFX.uiBack(); setMenuView(MENU_VIEW.HOME); });
+  document.getElementById("btnSettingsBack").addEventListener("click", () => { AudioFX.uiBack(); setMenuView(MENU_VIEW.HOME); });
 
   document.querySelectorAll(".diff-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
@@ -1083,7 +1504,6 @@
     pickTarget = "p1";
     setMenuView(MENU_VIEW.SELECT);
   });
-
   document.getElementById("btnPickPvp").addEventListener("click", () => {
     AudioFX.select();
     gameMode = "pvp";
@@ -1105,14 +1525,12 @@
   });
 
   document.querySelectorAll(".skill-btn").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      triggerSkillPreview(btn.dataset.skill, true);
-    });
+    btn.addEventListener("click", () => triggerSkillPreview(btn.dataset.skill, true));
   });
 
   document.getElementById("btnStartMatch").addEventListener("click", startMatch);
 
-  // Settings events
+  // Settings
   bgmSlider.addEventListener("input", () => {
     saveData.settings.bgmVolume = Number(bgmSlider.value);
     bgmVal.textContent = `${saveData.settings.bgmVolume}%`;
@@ -1131,53 +1549,57 @@
     AudioFX.uiClick();
   });
   document.getElementById("btnTestShake").addEventListener("click", () => {
-    AudioFX.slash();
+    AudioFX.giantImpact();
     triggerMainShake(6, 0.18);
   });
 
-  // Pause & Game Over & HUD controls
+  // Pause & Game Over
   document.getElementById("pauseBtn").addEventListener("click", togglePause);
   document.getElementById("restartBtn").addEventListener("click", startMatch);
-  document.getElementById("hudMenuBtn").addEventListener("click", () => {
-    AudioFX.uiBack();
-    setMenuView(MENU_VIEW.HOME);
-  });
+  document.getElementById("hudMenuBtn").addEventListener("click", () => { AudioFX.uiBack(); setMenuView(MENU_VIEW.HOME); });
   document.getElementById("btnResume").addEventListener("click", togglePause);
   document.getElementById("btnPauseRestart").addEventListener("click", startMatch);
-  document.getElementById("btnPauseSelect").addEventListener("click", () => {
-    AudioFX.uiClick();
-    setMenuView(MENU_VIEW.SELECT);
-  });
-  document.getElementById("btnPauseMenu").addEventListener("click", () => {
-    AudioFX.uiBack();
-    setMenuView(MENU_VIEW.HOME);
-  });
+  document.getElementById("btnPauseSelect").addEventListener("click", () => { AudioFX.uiClick(); setMenuView(MENU_VIEW.SELECT); });
+  document.getElementById("btnPauseMenu").addEventListener("click", () => { AudioFX.uiBack(); setMenuView(MENU_VIEW.HOME); });
 
   document.getElementById("btnGoReplay").addEventListener("click", startMatch);
-  document.getElementById("btnGoSelect").addEventListener("click", () => {
-    AudioFX.uiClick();
-    setMenuView(MENU_VIEW.SELECT);
-  });
-  document.getElementById("btnGoMenu").addEventListener("click", () => {
-    AudioFX.uiBack();
-    setMenuView(MENU_VIEW.HOME);
-  });
+  document.getElementById("btnGoSelect").addEventListener("click", () => { AudioFX.uiClick(); setMenuView(MENU_VIEW.SELECT); });
+  document.getElementById("btnGoMenu").addEventListener("click", () => { AudioFX.uiBack(); setMenuView(MENU_VIEW.HOME); });
 
-  // === Quản lý bàn phím ===
+  // === Quản lý Input (Phím + Touch Mobile) ===
   const keys = new Set();
+  const touchState = { left: false, right: false };
   const PREVENT_KEYS = new Set(["arrowup", "arrowdown", "arrowleft", "arrowright", " ", "spacebar"]);
 
   window.addEventListener("keydown", (e) => {
     const k = e.key.toLowerCase();
     if (PREVENT_KEYS.has(k)) e.preventDefault();
+    const isRepeat = e.repeat;
     keys.add(k);
 
-    if (k === "p" && (state === GAME_STATE.PLAYING || state === GAME_STATE.PAUSED)) {
+    if (k === "p" && !isRepeat && (state === GAME_STATE.PLAYING || state === GAME_STATE.PAUSED)) {
       togglePause();
-    } else if (k === "r" && (state === GAME_STATE.PLAYING || state === GAME_STATE.GAME_OVER)) {
+      return;
+    }
+    if (k === "r" && !isRepeat && (state === GAME_STATE.PLAYING || state === GAME_STATE.GAME_OVER)) {
       startMatch();
-    } else if (k === "k" && state === GAME_STATE.PLAYING) {
-      openGameOver(`${getChar(selectedP1Id).name.toUpperCase()} CHIẾN THẮNG! (TEST)`);
+      return;
+    }
+
+    if (state !== GAME_STATE.PLAYING || isRepeat) return;
+    const p1 = fighters[0];
+    const p2 = fighters[1];
+
+    // P1 kỹ năng: V / B / N
+    if (k === "v") executeBasic(p1);
+    if (k === "b") executeSkill1(p1);
+    if (k === "n") executeSkill2(p1);
+
+    // P2 kỹ năng (2P PvP): J / K / L
+    if (gameMode === "pvp") {
+      if (k === "j") executeBasic(p2);
+      if (k === "k") executeSkill1(p2);
+      if (k === "l") executeSkill2(p2);
     }
   });
 
@@ -1185,11 +1607,107 @@
     keys.delete(e.key.toLowerCase());
   });
 
-  // === Vòng lặp UPDATE (tách riêng logic khỏi vẽ) ===
+  function bindTouchHold(el, field) {
+    const on = (e) => { e.preventDefault(); touchState[field] = true; el.classList.add("pressed"); };
+    const off = (e) => { e.preventDefault(); touchState[field] = false; el.classList.remove("pressed"); };
+    el.addEventListener("pointerdown", on);
+    el.addEventListener("pointerup", off);
+    el.addEventListener("pointercancel", off);
+    el.addEventListener("pointerleave", off);
+  }
+  bindTouchHold(document.getElementById("tLeft"), "left");
+  bindTouchHold(document.getElementById("tRight"), "right");
+
+  document.getElementById("tJump").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (state === GAME_STATE.PLAYING && fighters[0].grounded && fighters[0].stunTimer <= 0) {
+      fighters[0].vy = -getChar(fighters[0].charId).jumpPower;
+      fighters[0].grounded = false;
+      AudioFX.jump();
+    }
+  });
+  document.getElementById("tV").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (state === GAME_STATE.PLAYING) executeBasic(fighters[0]);
+  });
+  document.getElementById("tB").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (state === GAME_STATE.PLAYING) executeSkill1(fighters[0]);
+  });
+  document.getElementById("tN").addEventListener("pointerdown", (e) => {
+    e.preventDefault();
+    if (state === GAME_STATE.PLAYING) executeSkill2(fighters[0]);
+  });
+
+  // === AI 3 mức độ (Dễ / Thường / Khó) ===
+  function updateAI(dt) {
+    const ai = fighters[1];
+    const target = fighters[0];
+    if (ai.stunTimer > 0) {
+      aiAction = { move: 0, jump: false };
+      return;
+    }
+
+    const cfg = aiDifficulty === "easy"
+      ? { interval: 0.48, skillChance: 0.16, dodgeChance: 0.12 }
+      : aiDifficulty === "hard"
+      ? { interval: 0.14, skillChance: 0.52, dodgeChance: 0.55 }
+      : { interval: 0.26, skillChance: 0.32, dodgeChance: 0.32 };
+
+    // Xử lý bấm N lần 2 cho Cánh cửa thần kỳ
+    const activeDoor = anywhereDoors.find((d) => d.ownerId === ai.id);
+    if (activeDoor) {
+      aiDoorDelay -= dt;
+      if (aiDoorDelay <= 0) {
+        executeSkill2(ai);
+        // Sau khi teleport cố bắn đòn Pháo x2
+        setTimeout(() => {
+          if (state === GAME_STATE.PLAYING && fighters[1]?.id === ai.id) executeBasic(ai);
+        }, 120);
+      }
+    }
+
+    aiThinkTimer -= dt;
+    if (aiThinkTimer > 0) return;
+    aiThinkTimer = cfg.interval;
+
+    const dx = target.x - ai.x;
+    const dist = Math.abs(dx);
+    ai.facing = dx >= 0 ? 1 : -1;
+
+    // Di chuyển hợp lý theo chất tướng
+    if (ai.charId === "doraemon") {
+      if (dist < 105) aiAction.move = dx > 0 ? -1 : 1;
+      else if (dist > 205) aiAction.move = dx > 0 ? 1 : -1;
+      else aiAction.move = Math.random() < 0.35 ? 0 : (dx > 0 ? 1 : -1);
+    } else {
+      aiAction.move = dist > 26 ? (dx > 0 ? 1 : -1) : 0;
+    }
+
+    // Né đạn bay tới
+    const incoming = projectiles.some((p) => p.ownerId !== ai.id && Math.abs(p.x - ai.x) < 62);
+    aiAction.jump = incoming && Math.random() < cfg.dodgeChance;
+
+    // Dùng chiêu
+    const r = Math.random();
+    if (ai.charId === "doraemon") {
+      if (dist < 195 && ai.skill1Cd <= 0 && r < cfg.skillChance) executeSkill1(ai);
+      else if (!activeDoor && ai.skill2Cd <= 0 && r < cfg.skillChance * 0.65) {
+        if (executeSkill2(ai)) {
+          aiDoorDelay = aiDifficulty === "hard" ? 0.65 : aiDifficulty === "easy" ? 1.55 : 1.05;
+        }
+      } else if (dist < 280 && r < 0.72) executeBasic(ai);
+    } else {
+      if (dist < 165 && ai.skill1Cd <= 0 && r < cfg.skillChance) executeSkill1(ai);
+      else if (dist < 210 && ai.skill2Cd <= 0 && r < cfg.skillChance * 0.85) executeSkill2(ai);
+      else if (dist < 46 && r < 0.82) executeBasic(ai);
+    }
+  }
+
+  // === Vòng lặp UPDATE ===
   function update(dt) {
     worldTime += dt;
 
-    // Cập nhật parallax mây & bụi sáng nền
     for (const c of clouds) {
       c.x -= c.speed * dt;
       if (c.x + c.w < -10) c.x = LOGIC_W + 10;
@@ -1206,7 +1724,6 @@
       if (mainShakeTime === 0) mainShakeMag = 0;
     }
 
-    // Cập nhật mini-canvas Preview Skill khi đang ở màn hình chọn nhân vật
     if (state === GAME_STATE.MENU && menuView === MENU_VIEW.SELECT) {
       updatePreview(dt);
     }
@@ -1214,116 +1731,306 @@
     // Tuyệt đối không chạy logic trận đấu khi không ở PLAYING
     if (state !== GAME_STATE.PLAYING) return;
 
-    // Di chuyển thử nghiệm P1 ở Giai đoạn 1 (Giai đoạn 2 bổ sung hitbox, AI & 3 skill đầy đủ)
-    const p1 = fighters[0];
-    const p1Char = getChar(p1.charId);
-    let move = 0;
-    if (keys.has("a") || keys.has("arrowleft")) move -= 1;
-    if (keys.has("d") || keys.has("arrowright")) move += 1;
+    // Đếm ngược thời gian trận đấu
+    matchTimer = Math.max(0, matchTimer - dt);
+    if (matchTimer <= 0) {
+      const winner = fighters[0].hp > fighters[1].hp ? 0 : fighters[1].hp > fighters[0].hp ? 1 : -1;
+      finishMatch(winner);
+      return;
+    }
 
-    p1.vx = move * p1Char.speed;
-    if (move !== 0) p1.facing = move > 0 ? 1 : -1;
+    // Cập nhật AI khi 1P vs CPU
+    if (gameMode === "cpu") updateAI(dt);
 
-    if ((keys.has("w") || keys.has("arrowup") || keys.has(" ")) && p1.grounded) {
-      p1.vy = -p1Char.jumpPower;
-      p1.grounded = false;
-      AudioFX.jump();
-      for (let i = 0; i < 6; i++) {
-        stageParticles.push({
-          x: p1.x + 24,
-          y: GROUND_Y - 2,
-          vx: (Math.random() - 0.5) * 60,
-          vy: -20 - Math.random() * 25,
-          life: 0.25 + Math.random() * 0.15,
-          color: PALETTE.pastel,
-        });
+    // Cập nhật điều khiển & vật lý 2 chiến binh
+    fighters.forEach((f, idx) => {
+      const ch = getChar(f.charId);
+      f.animTime += dt;
+      f.basicCd = Math.max(0, f.basicCd - dt);
+      f.skill1Cd = Math.max(0, f.skill1Cd - dt);
+      f.skill2Cd = Math.max(0, f.skill2Cd - dt);
+      f.attackAnimTimer = Math.max(0, f.attackAnimTimer - dt);
+      f.hurtTimer = Math.max(0, f.hurtTimer - dt);
+      f.blinkTimer = Math.max(0, f.blinkTimer - dt);
+      f.stunTimer = Math.max(0, f.stunTimer - dt);
+      f.shrinkTimer = Math.max(0, f.shrinkTimer - dt);
+
+      let move = 0;
+      let wantJump = false;
+
+      if (f.stunTimer <= 0) {
+        if (idx === 0) {
+          const left = keys.has("a") || touchState.left || (gameMode === "cpu" && keys.has("arrowleft"));
+          const right = keys.has("d") || touchState.right || (gameMode === "cpu" && keys.has("arrowright"));
+          if (left) move -= 1;
+          if (right) move += 1;
+          wantJump = keys.has("w") || keys.has(" ") || (gameMode === "cpu" && keys.has("arrowup"));
+        } else if (gameMode === "pvp") {
+          if (keys.has("arrowleft")) move -= 1;
+          if (keys.has("arrowright")) move += 1;
+          wantJump = keys.has("arrowup");
+        } else {
+          move = aiAction.move;
+          wantJump = aiAction.jump;
+          aiAction.jump = false;
+        }
+      }
+
+      if (f.hurtTimer <= 0 && f.stunTimer <= 0) {
+        const targetVx = move * ch.speed;
+        f.vx += (targetVx - f.vx) * Math.min(1, dt * 16);
+        if (move !== 0) f.facing = move > 0 ? 1 : -1;
+      } else {
+        // Ma sát khi bị đẩy lùi / choáng
+        f.vx *= Math.pow(0.08, dt);
+      }
+
+      if (wantJump && f.grounded && f.stunTimer <= 0) {
+        f.vy = -ch.jumpPower;
+        f.grounded = false;
+        AudioFX.jump();
+      }
+
+      f.vy += GRAVITY * dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+
+      // Chặn biên an toàn (không xuyên tường/nền)
+      f.x = clamp(f.x, 8, LOGIC_W - f.baseW - 8);
+      if (f.y >= GROUND_Y - f.baseH) {
+        f.y = GROUND_Y - f.baseH;
+        f.vy = 0;
+        f.grounded = true;
+      }
+    });
+
+    // Cập nhật Pháo đại bác projectiles
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const pr = projectiles[i];
+      pr.x += pr.vx * dt;
+      pr.life -= dt;
+      const attacker = fighters.find((f) => f.id === pr.ownerId);
+      const target = fighters.find((f) => f.id !== pr.ownerId);
+      const pRect = { x: pr.x - pr.r, y: pr.y - pr.r, w: pr.r * 2, h: pr.r * 2 };
+
+      if (!pr.hit && attacker && target && rectsOverlap(pRect, getFighterRect(target))) {
+        pr.hit = true;
+        applyDamage(attacker, target, pr.dmg, Math.sign(pr.vx) * (pr.empowered ? 165 : 95), -45);
+        projectiles.splice(i, 1);
+      } else if (pr.life <= 0 || pr.x < -20 || pr.x > LOGIC_W + 20) {
+        projectiles.splice(i, 1);
       }
     }
 
-    p1.vy += 640 * dt;
-    p1.x += p1.vx * dt;
-    p1.y += p1.vy * dt;
-
-    // Giữ nhân vật trong biên sân đấu
-    p1.x = clamp(p1.x, 8, LOGIC_W - 56);
-    if (p1.y >= GROUND_Y - FIGHTER_H) {
-      p1.y = GROUND_Y - FIGHTER_H;
-      p1.vy = 0;
-      p1.grounded = true;
+    // Cập nhật tia Đèn pin thu nhỏ
+    for (let i = beams.length - 1; i >= 0; i--) {
+      const bm = beams[i];
+      bm.timer -= dt;
+      if (!bm.hit) {
+        const attacker = fighters.find((f) => f.id === bm.ownerId);
+        const target = fighters.find((f) => f.id !== bm.ownerId);
+        if (attacker && target && rectsOverlap(bm, getFighterRect(target))) {
+          bm.hit = true;
+          target.shrinkTimer = 5.0;
+          const tr = getFighterRect(target);
+          spawnParticles(tr.x + tr.w / 2, tr.y + tr.h / 2, PALETTE.gold, 14, 75);
+          addFloatingText(tr.x + tr.w / 2, tr.y - 10, "THU NHỎ 5s! (-50% DMG)", PALETTE.gold);
+          triggerMainShake(2.8, 0.12);
+        }
+      }
+      if (bm.timer <= 0) beams.splice(i, 1);
     }
 
-    // P2 luôn hướng về P1
-    const p2 = fighters[1];
-    p2.facing = p1.x >= p2.x ? 1 : -1;
-    p1.anim += dt;
-    p2.anim += dt;
+    // Cập nhật Nắm đấm Phình to (x5) của Saitama
+    for (let i = giantFists.length - 1; i >= 0; i--) {
+      const gf = giantFists[i];
+      if (!gf.landed) {
+        gf.y += gf.vy * dt;
+        if (gf.y + gf.h >= GROUND_Y) {
+          gf.y = GROUND_Y - gf.h;
+          gf.landed = true;
+          AudioFX.giantImpact();
+          triggerMainShake(9.5, 0.28);
+          spawnParticles(gf.x + gf.w / 2, GROUND_Y - 4, PALETTE.gold, 22, 125);
+          spawnParticles(gf.x + gf.w / 2, GROUND_Y - 4, PALETTE.coral, 16, 100);
 
-    // Dọn particle hết vòng đời
-    for (let i = stageParticles.length - 1; i >= 0; i--) {
-      const pt = stageParticles[i];
+          const attacker = fighters.find((f) => f.id === gf.ownerId);
+          const target = fighters.find((f) => f.id !== gf.ownerId);
+          const shockRect = { x: gf.x - 16, y: gf.y - 8, w: gf.w + 32, h: gf.h + 12 };
+          if (!gf.hit && attacker && target && rectsOverlap(shockRect, getFighterRect(target))) {
+            gf.hit = true;
+            const pushDir = target.x >= gf.x ? 1 : -1;
+            applyDamage(attacker, target, 24, pushDir * 210, -155);
+          }
+        }
+      } else {
+        gf.groundedTimer -= dt;
+        if (gf.groundedTimer <= 0) giantFists.splice(i, 1);
+      }
+    }
+
+    // Cập nhật Sóng âm Búng tay (knockback + 7 dmg + choáng 3s)
+    for (let i = sonicWaves.length - 1; i >= 0; i--) {
+      const sw = sonicWaves[i];
+      sw.x += sw.vx * dt;
+      sw.r += 24 * dt;
+      sw.life -= dt;
+      const wRect = { x: sw.x - sw.r, y: sw.y - sw.r, w: sw.r * 2, h: sw.r * 2 };
+      const attacker = fighters.find((f) => f.id === sw.ownerId);
+      const target = fighters.find((f) => f.id !== sw.ownerId);
+
+      if (!sw.hit && attacker && target && rectsOverlap(wRect, getFighterRect(target))) {
+        sw.hit = true;
+        target.stunTimer = 3.0;
+        const tr = getFighterRect(target);
+        addFloatingText(tr.x + tr.w / 2, tr.y - 18, "CHOÁNG 3s!", PALETTE.gold);
+        applyDamage(attacker, target, 7, sw.dir * 320, -165);
+        sonicWaves.splice(i, 1);
+      } else if (sw.life <= 0 || sw.x < -30 || sw.x > LOGIC_W + 30) {
+        sonicWaves.splice(i, 1);
+      }
+    }
+
+    // Cập nhật Cánh cửa thần kỳ di chuyển ngẫu nhiên
+    for (let i = anywhereDoors.length - 1; i >= 0; i--) {
+      const d = anywhereDoors[i];
+      d.timer -= dt;
+      d.changeTimer -= dt;
+      if (d.changeTimer <= 0) {
+        d.changeTimer = 0.65 + Math.random() * 0.65;
+        d.vx = (Math.random() - 0.5) * 210;
+        d.vy = (Math.random() - 0.5) * 110;
+      }
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      if (d.x < 24) { d.x = 24; d.vx = Math.abs(d.vx); }
+      if (d.x > LOGIC_W - 56) { d.x = LOGIC_W - 56; d.vx = -Math.abs(d.vx); }
+      if (d.y < 62) { d.y = 62; d.vy = Math.abs(d.vy); }
+      if (d.y > GROUND_Y - 46) { d.y = GROUND_Y - 46; d.vy = -Math.abs(d.vy); }
+
+      if (d.timer <= 0) {
+        const owner = fighters.find((f) => f.id === d.ownerId);
+        if (owner) owner.skill2Cd = 5.0; // hết hạn không bấm lần 2
+        spawnParticles(d.x + 14, d.y + 18, PALETTE.doorPink, 8, 55);
+        anywhereDoors.splice(i, 1);
+      }
+    }
+
+    for (let i = meleeEffects.length - 1; i >= 0; i--) {
+      meleeEffects[i].timer -= dt;
+      if (meleeEffects[i].timer <= 0) meleeEffects.splice(i, 1);
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const pt = particles[i];
       pt.x += pt.vx * dt;
       pt.y += pt.vy * dt;
+      pt.vy += 170 * dt;
       pt.life -= dt;
-      if (pt.life <= 0) stageParticles.splice(i, 1);
+      if (pt.life <= 0) particles.splice(i, 1);
     }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+      const ft = floatingTexts[i];
+      ft.y -= 30 * dt;
+      ft.life -= dt;
+      if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    syncBattleHUD();
   }
 
   function updatePreview(dt) {
     previewState.animTimer += dt;
-    if (previewState.shakeTime > 0) {
-      previewState.shakeTime = Math.max(0, previewState.shakeTime - dt);
-    }
+    if (previewState.shakeTime > 0) previewState.shakeTime = Math.max(0, previewState.shakeTime - dt);
     if (previewState.skillTimer > 0) {
       previewState.skillTimer = Math.max(0, previewState.skillTimer - dt);
       if (previewState.skillTimer === 0) previewState.activeSkill = null;
     }
-    if (previewState.attackerOffsetX > 0) {
+    if (previewState.attackerOffsetX > 0 && !previewState.buffDouble) {
       previewState.attackerOffsetX = Math.max(0, previewState.attackerOffsetX - 180 * dt);
     }
     if (previewState.dummyShake > 0) previewState.dummyShake = Math.max(0, previewState.dummyShake - dt);
     if (previewState.dummyFlash > 0) previewState.dummyFlash = Math.max(0, previewState.dummyFlash - dt);
+    if (previewState.dummyShrinkTimer > 0) {
+      previewState.dummyShrinkTimer = Math.max(0, previewState.dummyShrinkTimer - dt);
+      previewState.dummyScale = previewState.dummyShrinkTimer > 0 ? 0.6 : 1.0;
+    }
+    if (previewState.dummyStunTimer > 0) previewState.dummyStunTimer = Math.max(0, previewState.dummyStunTimer - dt);
+    if (previewState.dummyOffsetX > 0) previewState.dummyOffsetX = Math.max(0, previewState.dummyOffsetX - 90 * dt);
 
-    // Đạn / chiêu bay
+    if (previewState.door) {
+      const d = previewState.door;
+      d.timer -= dt;
+      d.x += d.vx * dt;
+      d.y += d.vy * dt;
+      if (d.x < 100 || d.x > 250) d.vx *= -1;
+      if (d.y < 52 || d.y > 96) d.vy *= -1;
+      if (d.timer <= 0) previewState.door = null;
+    }
+
     for (let i = previewState.projectiles.length - 1; i >= 0; i--) {
       const pr = previewState.projectiles[i];
       pr.x += pr.vx * dt;
-      if (pr.vy) pr.y += pr.vy * dt;
-
-      const hitX = pr.type === "meteor" ? pr.y >= 112 : pr.x >= 220;
-      if (!pr.hit && hitX) {
-        pr.hit = true;
-        previewState.dummyShake = 0.2;
+      if (pr.x >= 218) {
+        previewState.dummyShake = 0.22;
         previewState.dummyFlash = 0.14;
-        spawnPreviewParticles(232, 108, pr.color, 12, 85);
-        previewState.floatingTexts.push({ x: 228 + (Math.random() - 0.5) * 20, y: 82, text: `-${pr.damage}`, color: PALETTE.gold, life: 0.7 });
-        triggerPreviewShake(3.6, 0.12);
-        previewState.projectiles.splice(i, 1);
-      } else if (pr.x > PREVIEW_W + 20 || pr.y > PREVIEW_H + 20) {
+        spawnPreviewParticles(230, 108, pr.empowered ? PALETTE.gold : PALETTE.light, pr.empowered ? 16 : 10, 85);
+        previewState.floatingTexts.push({ x: 230, y: 78, text: pr.empowered ? "-14!" : "-7", color: PALETTE.gold, life: 0.8 });
+        triggerPreviewShake(pr.empowered ? 4.5 : 2.6, 0.12);
         previewState.projectiles.splice(i, 1);
       }
     }
 
-    // Cột sét / Nhật thực
-    for (let i = previewState.pillars.length - 1; i >= 0; i--) {
-      const pl = previewState.pillars[i];
-      if (pl.delay > 0) {
-        pl.delay -= dt;
-        continue;
+    for (let i = previewState.beams.length - 1; i >= 0; i--) {
+      const bm = previewState.beams[i];
+      bm.timer -= dt;
+      if (!bm.hit) {
+        bm.hit = true;
+        previewState.dummyShrinkTimer = 3.2;
+        previewState.dummyScale = 0.6;
+        spawnPreviewParticles(230, 112, PALETTE.gold, 14, 75);
+        previewState.floatingTexts.push({ x: 230, y: 74, text: "THU NHỎ! -50%", color: PALETTE.gold, life: 0.95 });
+        triggerPreviewShake(3, 0.12);
       }
-      pl.timer -= dt;
-      if (!pl.hit) {
-        pl.hit = true;
-        previewState.dummyShake = 0.25;
-        previewState.dummyFlash = 0.16;
-        spawnPreviewParticles(pl.x, 124, pl.color, 10, 80);
-        if (i === 1) {
-          previewState.floatingTexts.push({ x: 224, y: 72, text: `-${pl.damage}!`, color: PALETTE.gold, life: 0.85 });
+      if (bm.timer <= 0) previewState.beams.splice(i, 1);
+    }
+
+    if (previewState.giantFist) {
+      const gf = previewState.giantFist;
+      if (!gf.hit) {
+        gf.y += 320 * dt;
+        if (gf.y >= gf.targetY) {
+          gf.y = gf.targetY;
+          gf.hit = true;
+          previewState.dummyShake = 0.35;
+          previewState.dummyFlash = 0.2;
+          spawnPreviewParticles(230, 128, PALETTE.gold, 20, 110);
+          previewState.floatingTexts.push({ x: 230, y: 66, text: "-24!", color: PALETTE.coral, life: 0.95 });
+          triggerPreviewShake(7, 0.22);
         }
+      } else {
+        gf.timer -= dt;
+        if (gf.timer <= 0) previewState.giantFist = null;
       }
-      if (pl.timer <= 0) previewState.pillars.splice(i, 1);
     }
 
-    // Hạt particle preview
+    for (let i = previewState.sonicWaves.length - 1; i >= 0; i--) {
+      const sw = previewState.sonicWaves[i];
+      sw.x += sw.vx * dt;
+      sw.r += 24 * dt;
+      if (!sw.hit && sw.x >= 216) {
+        sw.hit = true;
+        previewState.dummyOffsetX = 36;
+        previewState.dummyStunTimer = 3.0;
+        previewState.dummyFlash = 0.18;
+        spawnPreviewParticles(236, 106, PALETTE.gold, 14, 90);
+        previewState.floatingTexts.push({ x: 244, y: 72, text: "-7 · CHOÁNG 3s", color: PALETTE.gold, life: 1.0 });
+        triggerPreviewShake(4.2, 0.15);
+        previewState.sonicWaves.splice(i, 1);
+      }
+    }
+
     for (let i = previewState.particles.length - 1; i >= 0; i--) {
       const pt = previewState.particles[i];
       pt.x += pt.vx * dt;
@@ -1333,18 +2040,16 @@
       if (pt.life <= 0) previewState.particles.splice(i, 1);
     }
 
-    // Chữ sát thương bay lên
     for (let i = previewState.floatingTexts.length - 1; i >= 0; i--) {
       const ft = previewState.floatingTexts[i];
-      ft.y -= 28 * dt;
+      ft.y -= 26 * dt;
       ft.life -= dt;
       if (ft.life <= 0) previewState.floatingTexts.splice(i, 1);
     }
   }
 
-  // === Vòng lặp DRAW (chỉ vẽ đồ họa pixel) ===
+  // === Vòng lặp DRAW ===
   function drawBackground(targetCtx, w, h, groundY, time) {
-    // Bầu trời phân tầng pixel hoàng hôn tím
     const bands = [
       { y: 0, h: h * 0.22, color: PALETTE.skyDark },
       { y: h * 0.22, h: h * 0.18, color: PALETTE.skyMid },
@@ -1357,7 +2062,6 @@
       targetCtx.fillRect(0, Math.floor(b.y), w, Math.ceil(b.h) + 1);
     }
 
-    // Sao pixel lấp lánh
     for (const s of stars) {
       const alpha = 0.5 + 0.5 * Math.sin(time * 2.5 + s.phase);
       targetCtx.fillStyle = alpha > 0.65 ? PALETTE.gold : PALETTE.light;
@@ -1366,9 +2070,8 @@
     }
     targetCtx.globalAlpha = 1;
 
-    // Mặt trời hoàng hôn kẻ sọc pixel
     const sunX = Math.floor(w * 0.5);
-    const sunY = Math.floor(h * 0.49);
+    const sunY = Math.floor(h * 0.48);
     const sunR = Math.floor(h * 0.18);
     targetCtx.fillStyle = PALETTE.gold;
     targetCtx.fillRect(sunX - sunR, sunY - sunR, sunR * 2, Math.floor(sunR * 0.8));
@@ -1377,14 +2080,10 @@
     targetCtx.fillStyle = PALETTE.coral;
     targetCtx.fillRect(sunX - sunR, sunY + Math.floor(sunR * 0.35), sunR * 2, Math.floor(sunR * 0.55));
 
-    // Bo góc pixel tròn giả lập cho mặt trời bằng viền trời
     targetCtx.fillStyle = PALETTE.skyMid;
     targetCtx.fillRect(sunX - sunR, sunY - sunR, 8, 8);
     targetCtx.fillRect(sunX + sunR - 8, sunY - sunR, 8, 8);
-    targetCtx.fillRect(sunX - sunR, sunY - sunR + 8, 4, 4);
-    targetCtx.fillRect(sunX + sunR - 4, sunY - sunR + 8, 4, 4);
 
-    // Mây pixel parallax
     for (const c of clouds) {
       const cx = Math.floor((c.x / LOGIC_W) * w);
       const cy = Math.floor((c.y / LOGIC_H) * h);
@@ -1396,10 +2095,9 @@
       targetCtx.fillRect(cx + 6, cy - 3, cw - 16, 4);
     }
 
-    // Dãy núi tím xa (parallax nhẹ)
     targetCtx.fillStyle = PALETTE.plum;
     const mountainPts = [0, 50, 95, 145, 200, 260, 320, 380, 440, 480];
-    const mountainHs = [56, 78, 48, 88, 60, 82, 52, 92, 64, 58];
+    const mountainHs = [52, 74, 44, 84, 56, 78, 48, 86, 60, 54];
     for (let i = 0; i < mountainPts.length - 1; i++) {
       const x1 = Math.floor((mountainPts[i] / LOGIC_W) * w);
       const x2 = Math.floor((mountainPts[i + 1] / LOGIC_W) * w);
@@ -1407,19 +2105,6 @@
       targetCtx.fillRect(x1, groundY - mh, x2 - x1 + 1, mh);
     }
 
-    // Cổng đa vũ trụ nhỏ nhấp nháy ở xa
-    const portalX = Math.floor(w * 0.5) - 18;
-    const portalY = groundY - 46;
-    targetCtx.fillStyle = PALETTE.deep;
-    targetCtx.fillRect(portalX - 4, portalY - 4, 44, 46);
-    targetCtx.fillStyle = Math.sin(time * 4) > 0 ? PALETTE.skyViolet : PALETTE.coral;
-    targetCtx.fillRect(portalX, portalY, 36, 42);
-    targetCtx.fillStyle = PALETTE.gold;
-    targetCtx.fillRect(portalX + 6, portalY + 6, 24, 30);
-    targetCtx.fillStyle = PALETTE.skyDark;
-    targetCtx.fillRect(portalX + 10, portalY + 10, 16, 22);
-
-    // Mặt đất Đỉnh Hoàng Hôn Tím
     targetCtx.fillStyle = PALETTE.deep;
     targetCtx.fillRect(0, groundY, w, h - groundY);
     targetCtx.fillStyle = PALETTE.plum;
@@ -1432,13 +2117,24 @@
       targetCtx.fillStyle = PALETTE.pastel;
     }
 
-    // Bụi sáng trôi lơ lửng
     for (const p of ambientParticles) {
       targetCtx.fillStyle = p.color;
-      targetCtx.globalAlpha = 0.65;
+      targetCtx.globalAlpha = 0.6;
       targetCtx.fillRect(Math.floor((p.x / LOGIC_W) * w), Math.floor((p.y / LOGIC_H) * h), p.size, p.size);
     }
     targetCtx.globalAlpha = 1;
+  }
+
+  function drawDoor(targetCtx, x, y, alpha = 0.72) {
+    drawMatrix(targetCtx, PROP_MATRICES.door, x, y, 2, false, alpha);
+  }
+
+  function drawCannonOnArm(targetCtx, f, rect) {
+    const scale = 2 * rect.scale;
+    const cw = 10 * scale;
+    const cx = f.facing > 0 ? rect.x + rect.w - 4 : rect.x - cw + 4;
+    const cy = rect.y + rect.h * 0.42;
+    drawMatrix(targetCtx, PROP_MATRICES.cannon, cx, cy, scale, f.facing < 0, 1);
   }
 
   function draw(targetCtx) {
@@ -1451,21 +2147,131 @@
 
     drawBackground(targetCtx, LOGIC_W, LOGIC_H, GROUND_Y, worldTime);
 
-    // Chỉ vẽ nhân vật đấu khi đang PLAYING / PAUSED / GAME_OVER
     if (state !== GAME_STATE.MENU) {
-      for (const f of fighters) {
-        const ch = getChar(f.charId);
-        // Bóng dưới chân
-        targetCtx.fillStyle = "rgba(39, 35, 63, 0.55)";
-        targetCtx.fillRect(Math.round(f.x + 8), GROUND_Y - 2, 32, 4);
-        const frame = Math.floor(worldTime * 4) % 2 === 0 ? "idle0" : "idle1";
-        drawPixelSprite(targetCtx, ch, frame, f.x, f.y, 3, f.facing < 0);
+      // Cánh cửa thần kỳ hồng mờ đang di chuyển
+      for (const d of anywhereDoors) {
+        const pulse = 0.55 + 0.25 * Math.sin(worldTime * 10);
+        targetCtx.fillStyle = "rgba(242, 121, 179, 0.28)";
+        targetCtx.fillRect(Math.round(d.x - 4), Math.round(d.y - 4), 36, 42);
+        drawDoor(targetCtx, d.x, d.y, pulse);
       }
 
-      for (const pt of stageParticles) {
-        targetCtx.fillStyle = pt.color;
-        targetCtx.fillRect(Math.round(pt.x), Math.round(pt.y), 3, 3);
+      // Nhân vật
+      for (const f of fighters) {
+        const ch = getChar(f.charId);
+        const rect = getFighterRect(f);
+
+        // Bóng dưới chân
+        targetCtx.fillStyle = "rgba(39, 35, 63, 0.55)";
+        targetCtx.fillRect(Math.round(rect.x + 4), GROUND_Y - 2, Math.round(rect.w - 8), 4);
+
+        // Chọn frame hoạt ảnh
+        let frame = "idle0";
+        if (f.hurtTimer > 0) frame = "hurt";
+        else if (f.attackAnimTimer > 0) frame = "attack";
+        else if (Math.abs(f.vx) > 22 && f.grounded) frame = Math.floor(f.animTime * 9) % 2 === 0 ? "walk0" : "walk1";
+        else frame = Math.floor(f.animTime * 3.5) % 2 === 0 ? "idle0" : "idle1";
+
+        // Hiệu ứng chớp chớp khi mất máu (hit blink / flash)
+        const blinkingHide = f.blinkTimer > 0 && Math.floor(worldTime * 22) % 2 === 0;
+        if (!blinkingHide) {
+          const spriteScale = ch.baseScale * rect.scale;
+          const sx = rect.x + (rect.w - 16 * spriteScale) / 2;
+          const sy = rect.y + (rect.h - 14 * spriteScale);
+          drawFighterSprite(targetCtx, ch, frame, sx, sy, spriteScale, f.facing < 0, f.hurtTimer > 0.12);
+
+          if (f.charId === "doraemon" && f.attackAnimTimer > 0) {
+            drawCannonOnArm(targetCtx, f, rect);
+          }
+        }
+
+        // Báo hiệu Buff x2 Pháo đại bác
+        if (f.buffDoubleShot) {
+          targetCtx.strokeStyle = PALETTE.gold;
+          targetCtx.lineWidth = 2;
+          targetCtx.strokeRect(Math.round(rect.x - 2), Math.round(rect.y - 2), Math.round(rect.w + 4), Math.round(rect.h + 4));
+        }
+
+        // Hiệu ứng Choáng 3s trên đầu
+        if (f.stunTimer > 0) {
+          for (let s = 0; s < 3; s++) {
+            const ang = worldTime * 7 + (s * Math.PI * 2) / 3;
+            const stX = rect.x + rect.w / 2 + Math.cos(ang) * 14;
+            const stY = rect.y - 8 + Math.sin(ang) * 4;
+            targetCtx.fillStyle = PALETTE.gold;
+            targetCtx.fillRect(Math.round(stX - 2), Math.round(stY - 2), 4, 4);
+          }
+          targetCtx.font = "bold 9px Lucida Console, monospace";
+          targetCtx.textAlign = "center";
+          targetCtx.fillStyle = PALETTE.gold;
+          targetCtx.fillText(`${f.stunTimer.toFixed(1)}s`, Math.round(rect.x + rect.w / 2), Math.round(rect.y - 14));
+        }
       }
+
+      // Tia Đèn pin thu nhỏ
+      for (const bm of beams) {
+        targetCtx.globalAlpha = clamp(bm.timer * 2.8, 0.25, 0.9);
+        targetCtx.fillStyle = PALETTE.gold;
+        targetCtx.fillRect(Math.round(bm.x), Math.round(bm.y), Math.round(bm.w), Math.round(bm.h));
+        targetCtx.fillStyle = "#FFFFFF";
+        targetCtx.fillRect(Math.round(bm.x), Math.round(bm.y + bm.h * 0.25), Math.round(bm.w), Math.round(bm.h * 0.5));
+      }
+      targetCtx.globalAlpha = 1;
+
+      // Đạn khí nén Pháo đại bác
+      for (const pr of projectiles) {
+        targetCtx.fillStyle = pr.empowered ? PALETTE.gold : PALETTE.light;
+        targetCtx.fillRect(Math.round(pr.x - pr.r), Math.round(pr.y - pr.r), Math.round(pr.r * 2), Math.round(pr.r * 2));
+        targetCtx.fillStyle = pr.empowered ? PALETTE.coral : "#FFFFFF";
+        targetCtx.fillRect(Math.round(pr.x - pr.r * 0.5), Math.round(pr.y - pr.r * 0.5), Math.round(pr.r), Math.round(pr.r));
+      }
+
+      // Vệt đấm cận chiến
+      for (const me of meleeEffects) {
+        targetCtx.fillStyle = me.color;
+        targetCtx.fillRect(Math.round(me.x - 10), Math.round(me.y - 8), 20, 16);
+        targetCtx.fillStyle = PALETTE.gold;
+        targetCtx.fillRect(Math.round(me.x - 5), Math.round(me.y - 4), 10, 8);
+      }
+
+      // Nắm đấm Phình to (x5) của Saitama
+      for (const gf of giantFists) {
+        targetCtx.fillStyle = "rgba(39,35,63,0.4)";
+        targetCtx.fillRect(Math.round(gf.x + 6), GROUND_Y - 3, gf.w - 12, 6);
+        drawMatrix(targetCtx, PROP_MATRICES.giantFist, gf.x, gf.y, 4, false, 1);
+      }
+
+      // Sóng âm Búng tay
+      for (const sw of sonicWaves) {
+        targetCtx.strokeStyle = PALETTE.gold;
+        targetCtx.lineWidth = 3;
+        targetCtx.beginPath();
+        targetCtx.arc(Math.round(sw.x), Math.round(sw.y), Math.round(sw.r), sw.dir > 0 ? -0.9 : Math.PI - 0.9, sw.dir > 0 ? 0.9 : Math.PI + 0.9);
+        targetCtx.stroke();
+        targetCtx.strokeStyle = "#FFFFFF";
+        targetCtx.lineWidth = 1.5;
+        targetCtx.stroke();
+      }
+
+      // Particles
+      for (const pt of particles) {
+        targetCtx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
+        targetCtx.fillStyle = pt.color;
+        targetCtx.fillRect(Math.round(pt.x), Math.round(pt.y), pt.size, pt.size);
+      }
+      targetCtx.globalAlpha = 1;
+
+      // Floating damage/status text
+      targetCtx.font = "bold 10px Lucida Console, monospace";
+      targetCtx.textAlign = "center";
+      for (const ft of floatingTexts) {
+        targetCtx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
+        targetCtx.fillStyle = PALETTE.shadow;
+        targetCtx.fillText(ft.text, Math.round(ft.x + 1), Math.round(ft.y + 1));
+        targetCtx.fillStyle = ft.color;
+        targetCtx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
+      }
+      targetCtx.globalAlpha = 1;
     }
 
     targetCtx.restore();
@@ -1481,60 +2287,78 @@
 
     const pGroundY = 132;
     drawBackground(pCtx, PREVIEW_W, PREVIEW_H, pGroundY, worldTime);
-
     const char = getChar(pickTarget === "p1" ? selectedP1Id : selectedP2Id);
 
-    // Dummy tập luyện (pixel wooden/crystal target)
-    const dummyX = 224 + (previewState.dummyShake > 0 ? Math.sin(worldTime * 75) * 4 : 0);
-    const dummyY = pGroundY - 38;
+    // Dummy tập luyện (phản ánh thu nhỏ & choáng 3s thật)
+    const dScale = previewState.dummyScale;
+    const dummyW = Math.round(20 * dScale);
+    const dummyH = Math.round(36 * dScale);
+    const dummyX = Math.round(224 + previewState.dummyOffsetX + (previewState.dummyShake > 0 ? Math.sin(worldTime * 75) * 4 : 0));
+    const dummyY = pGroundY - dummyH;
     pCtx.fillStyle = "rgba(39,35,63,0.5)";
-    pCtx.fillRect(dummyX - 2, pGroundY - 2, 24, 4);
+    pCtx.fillRect(dummyX - 2, pGroundY - 2, dummyW + 4, 4);
     pCtx.fillStyle = previewState.dummyFlash > 0 ? "#FFFFFF" : PALETTE.plum;
-    pCtx.fillRect(dummyX + 6, dummyY + 12, 8, 26);
+    pCtx.fillRect(dummyX + dummyW * 0.3, dummyY + dummyH * 0.35, dummyW * 0.4, dummyH * 0.65);
     pCtx.fillStyle = previewState.dummyFlash > 0 ? PALETTE.gold : PALETTE.pastel;
-    pCtx.fillRect(dummyX + 1, dummyY, 18, 16);
+    pCtx.fillRect(dummyX, dummyY, dummyW, dummyH * 0.45);
     pCtx.fillStyle = PALETTE.coral;
-    pCtx.fillRect(dummyX + 5, dummyY + 4, 10, 8);
-    pCtx.fillStyle = PALETTE.gold;
-    pCtx.fillRect(dummyX + 8, dummyY + 7, 4, 2);
+    pCtx.fillRect(dummyX + dummyW * 0.25, dummyY + dummyH * 0.12, dummyW * 0.5, dummyH * 0.22);
 
-    // Nhân vật preview
-    const ax = 54 + previewState.attackerOffsetX;
-    const ay = pGroundY - 36;
-    pCtx.fillStyle = "rgba(39,35,63,0.5)";
-    pCtx.fillRect(Math.round(ax + 6), pGroundY - 2, 36, 4);
-    const frameKey = previewState.activeSkill ? "attack" : (Math.floor(previewState.animTimer * 3.5) % 2 === 0 ? "idle0" : "idle1");
-    drawPixelSprite(pCtx, char, frameKey, ax, ay, 3, false);
-
-    // Cột năng lượng / sét
-    for (const pl of previewState.pillars) {
-      if (pl.delay > 0) continue;
-      pCtx.globalAlpha = clamp(pl.timer * 2.2, 0.2, 0.95);
-      pCtx.fillStyle = pl.color;
-      pCtx.fillRect(pl.x - 10, 0, 20, pGroundY);
-      pCtx.fillStyle = "#FFFFFF";
-      pCtx.fillRect(pl.x - 4, 0, 8, pGroundY);
-    }
-    pCtx.globalAlpha = 1;
-
-    // Chiêu bay
-    for (const pr of previewState.projectiles) {
-      pCtx.fillStyle = pr.color;
-      if (pr.type === "beam") {
-        pCtx.fillRect(Math.round(pr.x - 42), Math.round(pr.y - 4), 48, 8);
-        pCtx.fillStyle = "#FFFFFF";
-        pCtx.fillRect(Math.round(pr.x - 36), Math.round(pr.y - 2), 40, 4);
-      } else if (pr.type === "wave") {
-        pCtx.fillRect(Math.round(pr.x), Math.round(pr.y - 16), 8, 32);
-        pCtx.fillRect(Math.round(pr.x + 6), Math.round(pr.y - 10), 6, 20);
-      } else {
-        pCtx.fillRect(Math.round(pr.x - 6), Math.round(pr.y - 6), 12, 12);
-        pCtx.fillStyle = "#FFFFFF";
-        pCtx.fillRect(Math.round(pr.x - 2), Math.round(pr.y - 2), 4, 4);
+    if (previewState.dummyStunTimer > 0) {
+      for (let s = 0; s < 3; s++) {
+        const ang = worldTime * 7 + (s * Math.PI * 2) / 3;
+        pCtx.fillStyle = PALETTE.gold;
+        pCtx.fillRect(Math.round(dummyX + dummyW / 2 + Math.cos(ang) * 12), Math.round(dummyY - 8 + Math.sin(ang) * 3), 3, 3);
       }
     }
 
-    // Hạt particle
+    if (previewState.door) {
+      drawDoor(pCtx, previewState.door.x, previewState.door.y, 0.72);
+    }
+
+    // Nhân vật preview
+    const ax = 50 + previewState.attackerOffsetX;
+    const ay = pGroundY - 39;
+    const frameKey = previewState.activeSkill ? "attack" : (Math.floor(previewState.animTimer * 3.5) % 2 === 0 ? "idle0" : "idle1");
+    drawFighterSprite(pCtx, char, frameKey, ax, ay, 2.8, false, false);
+    if (char.id === "doraemon" && previewState.activeSkill?.type === "cannon") {
+      drawMatrix(pCtx, PROP_MATRICES.cannon, ax + 38, ay + 20, 2, false, 1);
+    }
+
+    if (previewState.buffDouble) {
+      pCtx.strokeStyle = PALETTE.gold;
+      pCtx.lineWidth = 2;
+      pCtx.strokeRect(Math.round(ax - 2), Math.round(ay - 2), 48, 42);
+    }
+
+    for (const bm of previewState.beams) {
+      pCtx.globalAlpha = clamp(bm.timer * 2.8, 0.25, 0.9);
+      pCtx.fillStyle = PALETTE.gold;
+      pCtx.fillRect(bm.x, bm.y, bm.w, 12);
+      pCtx.fillStyle = "#FFFFFF";
+      pCtx.fillRect(bm.x, bm.y + 3, bm.w, 6);
+    }
+    pCtx.globalAlpha = 1;
+
+    for (const pr of previewState.projectiles) {
+      pCtx.fillStyle = pr.empowered ? PALETTE.gold : PALETTE.light;
+      pCtx.fillRect(Math.round(pr.x - pr.r), Math.round(pr.y - pr.r), pr.r * 2, pr.r * 2);
+      pCtx.fillStyle = pr.empowered ? PALETTE.coral : "#FFFFFF";
+      pCtx.fillRect(Math.round(pr.x - pr.r / 2), Math.round(pr.y - pr.r / 2), pr.r, pr.r);
+    }
+
+    if (previewState.giantFist) {
+      drawMatrix(pCtx, PROP_MATRICES.giantFist, previewState.giantFist.x, previewState.giantFist.y, 3.6, false, 1);
+    }
+
+    for (const sw of previewState.sonicWaves) {
+      pCtx.strokeStyle = PALETTE.gold;
+      pCtx.lineWidth = 3;
+      pCtx.beginPath();
+      pCtx.arc(Math.round(sw.x), Math.round(sw.y), Math.round(sw.r), -0.9, 0.9);
+      pCtx.stroke();
+    }
+
     for (const pt of previewState.particles) {
       pCtx.globalAlpha = clamp(pt.life / pt.maxLife, 0, 1);
       pCtx.fillStyle = pt.color;
@@ -1542,11 +2366,10 @@
     }
     pCtx.globalAlpha = 1;
 
-    // Floating damage text
-    pCtx.font = "bold 12px Lucida Console, monospace";
+    pCtx.font = "bold 11px Lucida Console, monospace";
     pCtx.textAlign = "center";
     for (const ft of previewState.floatingTexts) {
-      pCtx.globalAlpha = clamp(ft.life * 1.4, 0, 1);
+      pCtx.globalAlpha = clamp(ft.life * 1.3, 0, 1);
       pCtx.fillStyle = PALETTE.shadow;
       pCtx.fillText(ft.text, Math.round(ft.x + 1), Math.round(ft.y + 1));
       pCtx.fillStyle = ft.color;
@@ -1557,7 +2380,7 @@
     pCtx.restore();
   }
 
-  // === Vòng lặp chính (requestAnimationFrame + capped deltaTime) ===
+  // === Vòng lặp chính ===
   function gameLoop(timestamp) {
     const dt = Math.min((timestamp - lastTime) / 1000, 0.05);
     lastTime = timestamp;
@@ -1568,13 +2391,18 @@
     if (state === GAME_STATE.MENU && menuView === MENU_VIEW.SELECT) {
       drawPreview();
     }
-
     requestAnimationFrame(gameLoop);
   }
 
   // === Khởi chạy ===
   syncSettingsUI();
-  setMenuView(MENU_VIEW.HOME);
+  syncCoinDisplays();
+  if (!saveData.starterPicked) {
+    showStarterPicker();
+  } else {
+    setMenuView(MENU_VIEW.HOME);
+  }
+
   requestAnimationFrame((ts) => {
     lastTime = ts;
     gameLoop(ts);
