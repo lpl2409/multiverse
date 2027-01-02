@@ -486,8 +486,8 @@
           name: "Đấm",
           key: "V",
           cooldown: 0.36,
-          damage: 11,
-          desc: "Không hồi chiêu (nhịp 0.36s). Cú đấm cận chiến nhanh, trúng đối thủ mất 11 máu.",
+          damage: 7,
+          desc: "Không hồi chiêu (nhịp 0.36s). Cú đấm cận chiến nhanh, trúng đối thủ mất 7 máu.",
           color: PALETTE.saitamaRed,
           type: "punch",
         },
@@ -495,8 +495,8 @@
           name: "Phình To",
           key: "B",
           cooldown: 3.5,
-          damage: 24,
-          desc: "Hồi 3.5s. Nắm đấm to gấp 5 lần lao từ trên cao đập thẳng xuống mặt đất, rung mạnh & gây 24 máu.",
+          damage: 14,
+          desc: "Hồi 3.5s. Cánh tay kéo dài & nắm đấm phình to x5 vung lên rồi nện vòng cung xuống đất, rung mạnh & gây 14 máu.",
           color: PALETTE.coral,
           type: "giantFist",
         },
@@ -504,8 +504,8 @@
           name: "Búng Tay",
           key: "N",
           cooldown: 4.5,
-          damage: 7,
-          desc: "Hồi 4.5s. Tạo sóng âm cực mạnh khiến đối thủ văng xa, mất 7 máu và bị CHOÁNG không thể ra chiêu trong 1.5s.",
+          damage: 4,
+          desc: "Hồi 4.5s. Tạo sóng âm cực mạnh khiến đối thủ văng xa, mất 4 máu và bị CHOÁNG không thể ra chiêu trong 1.5s.",
           color: PALETTE.gold,
           type: "flick",
         },
@@ -1102,11 +1102,20 @@
       previewState.dummyShake = 0.2;
       previewState.dummyFlash = 0.15;
       spawnPreviewParticles(230, 108, PALETTE.saitamaRed, 12, 85);
-      previewState.floatingTexts.push({ x: 230, y: 80, text: "-11", color: PALETTE.gold, life: 0.75 });
+      previewState.floatingTexts.push({ x: 230, y: 80, text: "-7", color: PALETTE.gold, life: 0.75 });
       triggerPreviewShake(3.4, 0.12);
     } else if (skill.type === "giantFist") {
-      if (playSound) AudioFX.giantImpact();
-      previewState.giantFist = { x: 204, y: -48, targetY: 74, hit: false, timer: 0.9 };
+      if (playSound) AudioFX.ultimate();
+      previewState.giantFist = {
+        elapsed: 0,
+        windupDur: 0.28,
+        slamDur: 0.72,
+        impactDur: 0.35,
+        facing: 1,
+        reach: 162,
+        hasHit: false,
+        landed: false,
+      };
     } else if (skill.type === "flick") {
       if (playSound) AudioFX.flick();
       previewState.sonicWaves.push({ x: 96, y: 106, vx: 220, r: 8, hit: false });
@@ -1335,7 +1344,7 @@
       });
       const target = fighters[f.id === "p1" ? 1 : 0];
       if (rectsOverlap(hitRect, getFighterRect(target))) {
-        applyDamage(f, target, 11, f.facing * 120, -70);
+        applyDamage(f, target, 7, f.facing * 120, -70);
       }
       return true;
     }
@@ -1365,24 +1374,26 @@
       });
       return true;
     } else {
-      // Saitama: Phình to — nắm đấm to gấp 5 lần lao từ trên cao xuống đất (24 dmg)
+      // Saitama: Phình to — cánh tay kéo dài + nắm đấm x5 nện theo đường vòng cung chậm (14 dmg)
       AudioFX.ultimate();
-      const targetRect = getFighterRect(target);
-      const fistW = 64;
-      const fistH = 44;
-      const aimX = clamp(targetRect.x + targetRect.w / 2 - fistW / 2, 16, LOGIC_W - fistW - 16);
+      f.attackAnimTimer = 1.1;
+      // Xóa đòn cũ của chính fighter nếu còn sót
+      giantFists = giantFists.filter((g) => g.ownerId !== f.id);
       giantFists.push({
         ownerId: f.id,
-        x: aimX,
-        y: -70,
-        w: fistW,
-        h: fistH,
-        vy: 360,
-        hit: false,
-        groundedTimer: 0.36,
+        facing: f.facing,
+        elapsed: 0,
+        windupDur: 0.28,
+        slamDur: 0.72,
+        impactDur: 0.35,
+        reach: 112,
+        hasHit: false,
         landed: false,
+        cx: rect.x + rect.w / 2,
+        cy: rect.y + rect.h * 0.45,
+        scale: 1.5,
       });
-      addFloatingText(aimX + fistW / 2, 54, "PHÌNH TO!", PALETTE.gold);
+      addFloatingText(rect.x + rect.w / 2, rect.y - 14, "PHÌNH TO!", PALETTE.gold);
       return true;
     }
   }
@@ -1848,35 +1859,62 @@
       if (bm.timer <= 0) beams.splice(i, 1);
     }
 
-    // Cập nhật Nắm đấm Phình to (x5) của Saitama
+    // Cập nhật Cánh tay kéo dài + Nắm đấm Phình to (x5) nện theo đường vòng cung của Saitama
     for (let i = giantFists.length - 1; i >= 0; i--) {
       const gf = giantFists[i];
-      if (!gf.landed) {
-        gf.y += gf.vy * dt;
-        if (gf.y + gf.h >= GROUND_Y) {
-          gf.y = GROUND_Y - gf.h;
-          gf.landed = true;
-          AudioFX.giantImpact();
-          triggerMainShake(9.5, 0.28);
-          spawnParticles(gf.x + gf.w / 2, GROUND_Y - 4, PALETTE.gold, 22, 125);
-          spawnParticles(gf.x + gf.w / 2, GROUND_Y - 4, PALETTE.coral, 16, 100);
+      const attacker = fighters.find((f) => f.id === gf.ownerId);
+      const target = fighters.find((f) => f.id !== gf.ownerId);
 
-          const attacker = fighters.find((f) => f.id === gf.ownerId);
-          const target = fighters.find((f) => f.id !== gf.ownerId);
-          const shockRect = { x: gf.x - 16, y: gf.y - 8, w: gf.w + 32, h: gf.h + 12 };
-          if (!gf.hit && attacker && target && rectsOverlap(shockRect, getFighterRect(target))) {
-            gf.hit = true;
-            const pushDir = target.x >= gf.x ? 1 : -1;
-            applyDamage(attacker, target, 24, pushDir * 210, -155);
-          }
+      // Hủy đòn ngay nếu Saitama bị choáng
+      if (!attacker || attacker.stunTimer > 0) {
+        giantFists.splice(i, 1);
+        continue;
+      }
+
+      gf.elapsed += dt;
+      const rect = getFighterRect(attacker);
+      const shoulderX = rect.x + rect.w * (gf.facing > 0 ? 0.65 : 0.35);
+      const shoulderY = rect.y + rect.h * 0.42;
+      const pose = computeGiantArmPose(gf, shoulderX, shoulderY, GROUND_Y, LOGIC_W);
+
+      gf.sx = shoulderX;
+      gf.sy = shoulderY;
+      gf.cx = pose.cx;
+      gf.cy = pose.cy;
+      gf.scale = pose.scale;
+
+      const fistW = 16 * gf.scale;
+      const fistH = 11 * gf.scale;
+      const fistRect = { x: gf.cx - fistW / 2, y: gf.cy - fistH / 2, w: fistW, h: fistH };
+
+      // Single-hit khi nắm đấm quét ở nửa cuối vòng cung
+      if (!gf.hasHit && target && pose.canHitMidArc && rectsOverlap(fistRect, getFighterRect(target))) {
+        gf.hasHit = true;
+        applyDamage(attacker, target, 14, gf.facing * 200, -145);
+      }
+
+      // Chạm đất lần đầu -> tạo chấn động, rung, âm thanh
+      if (pose.justLanded && !gf.landed) {
+        gf.landed = true;
+        AudioFX.giantImpact();
+        triggerMainShake(8.5, 0.25);
+        spawnParticles(gf.cx, GROUND_Y - 4, PALETTE.gold, 22, 120);
+        spawnParticles(gf.cx, GROUND_Y - 4, PALETTE.coral, 16, 95);
+
+        const shockRect = { x: gf.cx - fistW * 0.65, y: GROUND_Y - fistH - 8, w: fistW * 1.3, h: fistH + 12 };
+        if (!gf.hasHit && target && rectsOverlap(shockRect, getFighterRect(target))) {
+          gf.hasHit = true;
+          const pushDir = target.x >= gf.cx ? 1 : -1;
+          applyDamage(attacker, target, 14, pushDir * 200, -145);
         }
-      } else {
-        gf.groundedTimer -= dt;
-        if (gf.groundedTimer <= 0) giantFists.splice(i, 1);
+      }
+
+      if (gf.elapsed >= gf.windupDur + gf.slamDur + gf.impactDur) {
+        giantFists.splice(i, 1);
       }
     }
 
-    // Cập nhật Sóng âm Búng tay (knockback + 7 dmg + choáng 1.5s)
+    // Cập nhật Sóng âm Búng tay (knockback + 4 dmg + choáng 1.5s)
     for (let i = sonicWaves.length - 1; i >= 0; i--) {
       const sw = sonicWaves[i];
       sw.x += sw.vx * dt;
@@ -1891,7 +1929,7 @@
         target.stunTimer = 1.5;
         const tr = getFighterRect(target);
         addFloatingText(tr.x + tr.w / 2, tr.y - 18, "CHOÁNG 1.5s!", PALETTE.gold);
-        applyDamage(attacker, target, 7, sw.dir * 320, -165);
+        applyDamage(attacker, target, 4, sw.dir * 320, -165);
         sonicWaves.splice(i, 1);
       } else if (sw.life <= 0 || sw.x < -30 || sw.x > LOGIC_W + 30) {
         sonicWaves.splice(i, 1);
@@ -2005,20 +2043,28 @@
 
     if (previewState.giantFist) {
       const gf = previewState.giantFist;
-      if (!gf.hit) {
-        gf.y += 320 * dt;
-        if (gf.y >= gf.targetY) {
-          gf.y = gf.targetY;
-          gf.hit = true;
-          previewState.dummyShake = 0.35;
-          previewState.dummyFlash = 0.2;
-          spawnPreviewParticles(230, 128, PALETTE.gold, 20, 110);
-          previewState.floatingTexts.push({ x: 230, y: 66, text: "-24!", color: PALETTE.coral, life: 0.95 });
-          triggerPreviewShake(7, 0.22);
-        }
-      } else {
-        gf.timer -= dt;
-        if (gf.timer <= 0) previewState.giantFist = null;
+      gf.elapsed += dt;
+      const sx = 72 + previewState.attackerOffsetX;
+      const sy = 109;
+      const pose = computeGiantArmPose(gf, sx, sy, 132, PREVIEW_W);
+      gf.sx = sx;
+      gf.sy = sy;
+      gf.cx = pose.cx;
+      gf.cy = pose.cy;
+      gf.scale = pose.scale;
+
+      if (pose.justLanded && !gf.landed) {
+        gf.landed = true;
+        gf.hasHit = true;
+        previewState.dummyShake = 0.35;
+        previewState.dummyFlash = 0.2;
+        spawnPreviewParticles(gf.cx, 128, PALETTE.gold, 20, 110);
+        spawnPreviewParticles(gf.cx, 128, PALETTE.coral, 12, 85);
+        previewState.floatingTexts.push({ x: 230, y: 66, text: "-14!", color: PALETTE.coral, life: 0.95 });
+        triggerPreviewShake(6.5, 0.22);
+      }
+      if (gf.elapsed >= gf.windupDur + gf.slamDur + gf.impactDur) {
+        previewState.giantFist = null;
       }
     }
 
@@ -2032,7 +2078,7 @@
         previewState.dummyStunTimer = 1.5;
         previewState.dummyFlash = 0.18;
         spawnPreviewParticles(236, 106, PALETTE.gold, 14, 90);
-        previewState.floatingTexts.push({ x: 244, y: 72, text: "-7 · CHOÁNG 1.5s", color: PALETTE.gold, life: 1.0 });
+        previewState.floatingTexts.push({ x: 244, y: 72, text: "-4 · CHOÁNG 1.5s", color: PALETTE.gold, life: 1.0 });
         triggerPreviewShake(4.2, 0.15);
         previewState.sonicWaves.splice(i, 1);
       }
@@ -2134,6 +2180,83 @@
 
   function drawDoor(targetCtx, x, y, alpha = 0.72) {
     drawMatrix(targetCtx, PROP_MATRICES.door, x, y, 2, false, alpha);
+  }
+
+  function computeGiantArmPose(gf, shoulderX, shoulderY, groundY, maxW) {
+    const { elapsed, windupDur, slamDur, impactDur, facing, reach } = gf;
+    let angleDeg = -125;
+    let armLen = 30;
+    let scale = 1.4;
+    let canHitMidArc = false;
+    let justLanded = false;
+
+    if (elapsed < windupDur) {
+      // Pha 1: vung tay lên cao (-125°) & nắm đấm phình to
+      const u = clamp(elapsed / windupDur, 0, 1);
+      const easeOut = 1 - Math.pow(1 - u, 2);
+      angleDeg = -25 - 100 * easeOut; // -25° -> -125°
+      armLen = 22 + (reach * 0.78 - 22) * easeOut;
+      scale = 1.3 + 2.5 * easeOut;
+    } else if (elapsed < windupDur + slamDur) {
+      // Pha 2: nện theo đường vòng cung chậm từ -125° xuống mặt đất (~+22°)
+      const u = clamp((elapsed - windupDur) / slamDur, 0, 1);
+      const easeIn = Math.pow(u, 2.2);
+      angleDeg = -125 + 148 * easeIn;
+      armLen = reach * (0.78 + 0.22 * u);
+      scale = 3.8 + 0.2 * u;
+      canHitMidArc = u >= 0.45;
+    } else {
+      // Pha 3: chạm đất & thu tay về nhẹ
+      const u = clamp((elapsed - windupDur - slamDur) / impactDur, 0, 1);
+      justLanded = true;
+      angleDeg = 23;
+      armLen = reach * (1 - Math.max(0, u - 0.45) * 1.1);
+      scale = 4.0 * (1 - Math.max(0, u - 0.55) * 1.25);
+    }
+
+    const rad = (angleDeg * Math.PI) / 180;
+    const rawCx = shoulderX + Math.cos(rad) * armLen * facing;
+    const rawCy = shoulderY + Math.sin(rad) * armLen;
+    const halfW = (16 * scale) / 2;
+    const halfH = (11 * scale) / 2;
+
+    const cx = clamp(rawCx, halfW + 8, maxW - halfW - 8);
+    const cy = clamp(rawCy, 22 + halfH, groundY - halfH);
+    return { cx, cy, scale, canHitMidArc, justLanded };
+  }
+
+  function drawGiantArmFist(targetCtx, gf, groundY) {
+    if (gf.sx === undefined) return;
+    const { sx, sy, cx, cy, scale, facing } = gf;
+    const steps = 14;
+    const thickness = Math.max(6, Math.round(scale * 2.4));
+
+    // Cánh tay pixel màu vàng kéo dài từ vai tới nắm đấm
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const px = Math.round(sx + (cx - sx) * t - thickness / 2);
+      const py = Math.round(sy + (cy - sy) * t - thickness / 2);
+      targetCtx.fillStyle = PALETTE.shadow;
+      targetCtx.fillRect(px - 2, py - 2, thickness + 4, thickness + 4);
+    }
+    for (let s = 0; s <= steps; s++) {
+      const t = s / steps;
+      const px = Math.round(sx + (cx - sx) * t - thickness / 2);
+      const py = Math.round(sy + (cy - sy) * t - thickness / 2);
+      targetCtx.fillStyle = PALETTE.saitamaYellow;
+      targetCtx.fillRect(px, py, thickness, thickness);
+      targetCtx.fillStyle = "#D4AE3D";
+      targetCtx.fillRect(px, py + Math.floor(thickness * 0.6), thickness, Math.ceil(thickness * 0.4));
+    }
+
+    // Bóng dưới đất khi nắm đấm gần mặt đất
+    const fistW = 16 * scale;
+    const fistH = 11 * scale;
+    targetCtx.fillStyle = "rgba(39,35,63,0.4)";
+    targetCtx.fillRect(Math.round(cx - fistW * 0.42), groundY - 3, Math.round(fistW * 0.84), 5);
+
+    // Nắm đấm đỏ phình to
+    drawMatrix(targetCtx, PROP_MATRICES.giantFist, cx - fistW / 2, cy - fistH / 2, scale, facing < 0, 1);
   }
 
   function drawCannonOnArm(targetCtx, f, rect) {
@@ -2241,11 +2364,9 @@
         targetCtx.fillRect(Math.round(me.x - 5), Math.round(me.y - 4), 10, 8);
       }
 
-      // Nắm đấm Phình to (x5) của Saitama
+      // Cánh tay kéo dài + Nắm đấm Phình to (x5) của Saitama
       for (const gf of giantFists) {
-        targetCtx.fillStyle = "rgba(39,35,63,0.4)";
-        targetCtx.fillRect(Math.round(gf.x + 6), GROUND_Y - 3, gf.w - 12, 6);
-        drawMatrix(targetCtx, PROP_MATRICES.giantFist, gf.x, gf.y, 4, false, 1);
+        drawGiantArmFist(targetCtx, gf, GROUND_Y);
       }
 
       // Sóng âm Búng tay
@@ -2355,7 +2476,7 @@
     }
 
     if (previewState.giantFist) {
-      drawMatrix(pCtx, PROP_MATRICES.giantFist, previewState.giantFist.x, previewState.giantFist.y, 3.6, false, 1);
+      drawGiantArmFist(pCtx, previewState.giantFist, pGroundY);
     }
 
     for (const sw of previewState.sonicWaves) {

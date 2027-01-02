@@ -1250,3 +1250,26 @@ code {
     width: 28px;
   }
 }
+
+/* === Chú thích phím bấm ở màn hình Chọn nhân vật === */
+.panel-select {
+  gap: 8px;
+  padding: 10px 14px;
+}
+
+.select-controls-hint {
+  font-family: var(--font-ui);
+  font-size: 0.68rem;
+  line-height: 1.45;
+  text-align: center;
+  color: var(--text-light);
+  background: rgba(43, 38, 70, 0.78);
+  border: 2px solid var(--border-plum);
+  padding: 4px 10px;
+  flex-shrink: 0;
+}
+
+.select-controls-hint kbd {
+  font-size: 0.64rem;
+  padding: 0 4px;
+}
