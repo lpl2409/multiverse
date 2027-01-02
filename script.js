@@ -371,8 +371,8 @@
           "..kbblbwwbwwbk..",
           "..kbbwwkwwkwwk..",
           "..kbbwwwrrwwwk..",
-          "..kbbwwmmmmwwk..",
-          "...kbwwwttwwwk..",
+          "..kbbwwwwwwwwk..",
+          "...kbwwwwwwwwk..",
           "...kkrrrrrrrrk..",
           "..kbbwwwggwwwk..",
           ".kwwbwwwwwwwwbk.",
@@ -388,8 +388,8 @@
           "..kbblbwwbwwbk..",
           "..kbbwwkwwkwwk..",
           "..kbbwwwrrwwwk..",
-          "..kbbwwmmmmwwk..",
-          "...kbwwwttwwwk..",
+          "..kbbwwwwwwwwk..",
+          "...kbwwwwwwwwk..",
           "...kkrrrrrrrrk..",
           "..kbbwwwggwwwk..",
           ".kwwbwwwwwwwwbk.",
@@ -403,8 +403,8 @@
           "..kbblbwwbwwbk..",
           "..kbbwwkwwkwwk..",
           "..kbbwwwrrwwwk..",
-          "..kbbwwmmmmwwk..",
-          "...kbwwwttwwwk..",
+          "..kbbwwwwwwwwk..",
+          "...kbwwwwwwwwk..",
           "...kkrrrrrrrrk..",
           "..kbbwwwggwwwk..",
           ".kwwbwwwwwwwwbk.",
@@ -419,8 +419,8 @@
           "..kbblbwwbwwbk..",
           "..kbbwwkwwkwwk..",
           "..kbbwwwrrwwwk..",
-          "..kbbwwmmmmwwk..",
-          "...kbwwwttwwwk..",
+          "..kbbwwwwwwwwk..",
+          "...kbwwwwwwwwk..",
           "...kkrrrrrrrrk..",
           "..kbbwwwggwwwk..",
           ".kwwbwwwwwwwwbk.",
@@ -435,8 +435,8 @@
           "..kbblbwwbwwbk..",
           "..kbbwwkwwkwwk..",
           "..kbbwwwrrwwwk..",
-          "..kbbwwmmmmwwk..",
-          "...kbwwwttwwwk..",
+          "..kbbwwwwwwwwk..",
+          "...kbwwwwwwwwk..",
           "...kkrrrrrrrrk..",
           "..kbbwwwggwwwkk.",
           ".kwwbwwwwwwwwsck",
@@ -452,8 +452,8 @@
           ".kbblbwwbwwbk...",
           ".kbbwwkwwkwwk...",
           ".kbbwwwrrwwwk...",
-          ".kbbwwmmmmwwk...",
-          "..kbwwwttwwwk...",
+          ".kbbwwwwwwwwk...",
+          "..kbwwwwwwwwk...",
           "..kkrrrrrrrrk...",
           ".kbbwwwggwwwk...",
           "kwwbwwwwwwwwbk..",
@@ -520,8 +520,8 @@
           "....kpkppkpk....",
           "....kppppppk....",
           "...kbwwwwwwbk...",
-          "..rrbyyyyyybrr..",
-          "..rrryyggyyrrr..",
+          "..yybyyyyyybyy..",
+          "..ydryyggyyryd..",
           "..rrryyyyyyrrr..",
           "..rr.kbbgbbk.r..",
           "..r..kyy.yyk.r..",
@@ -537,8 +537,8 @@
           "....kpkppkpk....",
           "....kppppppk....",
           "...kbwwwwwwbk...",
-          "..rrbyyyyyybrr..",
-          "..rrryyggyyrrr..",
+          "..yybyyyyyybyy..",
+          "..ydryyggyyryd..",
           "..rrryyyyyyrrr..",
           "..rr.kbbgbbk.r..",
           "..r..kyy.yyk.r..",
@@ -552,8 +552,8 @@
           "....kpkppkpk....",
           "....kppppppk....",
           "...kbwwwwwwbk...",
-          ".rrrbyyyyyybr...",
-          ".rr.ryyyyyyr....",
+          ".yyybyyyyyyby...",
+          ".yd.ryyyyyyr....",
           ".r...kbbgbbk....",
           "....kyy..yyk....",
           "...kdy....ydk...",
@@ -568,8 +568,8 @@
           "....kpkppkpk....",
           "....kppppppk....",
           "...kbwwwwwwbk...",
-          ".rrrbyyyyyybr...",
-          ".rr.ryyyyyyr....",
+          ".yyybyyyyyyby...",
+          ".yd.ryyyyyyr....",
           ".r...kbbgbbk....",
           ".....kyy.yyk....",
           "....krr...kdy...",
@@ -584,8 +584,8 @@
           "....kpkppkpk....",
           "....kppppppk....",
           "...kbwwwwwwbk...",
-          ".rrrbyyyyyyykk..",
-          ".rr.ryyyyyyrrrkk",
+          ".yyybyyyyyyykk..",
+          ".yd.ryyyyyyrrrkk",
           ".r..kbbgbbkrrrrk",
           "....kyy..yykrrk.",
           "....kdy..ydkkk..",
@@ -600,8 +600,8 @@
           "....kpkppkpk....",
           "....kppppppk....",
           "...kbwwwwwwbk...",
-          "..rrbyyyyyyb....",
-          "..rrryyggyyk....",
+          "..yybyyyyyyb....",
+          "..ydryyggyyk....",
           "..rrryyyyyyk....",
           "..rr.kbbgbbk....",
           "..r..kyy.yyk....",
@@ -617,8 +617,8 @@
           "...kpkppkpk.....",
           "...kppppppk.....",
           "..kbwwwwwwbk....",
-          ".rrrbyyyyyybrr..",
-          ".rr.ryyyyyyrs...",
+          ".yyybyyyyyybyy..",
+          ".yd.ryyyyyyrs...",
           "..r.kbbgbbk.....",
           "....kyy.yyk.....",
           "....krr.rrk.....",
@@ -1125,20 +1125,20 @@
       triggerPreviewShake(3.4, 0.12);
     } else if (skill.type === "giantFist") {
       if (playSound) AudioFX.ultimate();
+      const sxPreview = 50 + previewState.attackerOffsetX + 44.8 * 0.78;
+      const distPreview = Math.abs(232 - sxPreview);
       previewState.giantFist = {
         elapsed: 0,
-        riseDur: 0.35,
-        slamDur: 0.60,
+        slamDur: 0.95,
         impactDur: 0.35,
         facing: 1,
-        targetX: 232,
-        highY: 32,
+        dynamicReach: clamp(distPreview, 48, 220),
         hasHit: false,
         landed: false,
       };
     } else if (skill.type === "flick") {
       if (playSound) AudioFX.flick();
-      previewState.sonicWaves.push({ x: 96, y: 106, vx: 220, r: 8, hit: false });
+      previewState.sonicWaves.push({ originX: 96, x: 96, y: 106, vx: 225, dir: 1, r: 8, hit: false });
     }
   }
 
@@ -1394,32 +1394,33 @@
       });
       return true;
     } else {
-      // Saitama: Phình to — vươn tay lên cao & đập thẳng xuống mục tiêu (14 dmg), nối cánh tay từ vai & xoay nắm đấm
+      // Saitama: Phình to — vung vòng cung 1 mạch tự co giãn theo khoảng cách giữa 2 người chơi (14 dmg)
       AudioFX.ultimate();
       f.attackAnimTimer = 1.3;
       const targetRect = getFighterRect(target);
-      const maxHalfW = (18 * 3.5) / 2;
-      const aimX = clamp(targetRect.x + targetRect.w / 2, maxHalfW + 8, LOGIC_W - maxHalfW - 8);
+      const targetCenterX = targetRect.x + targetRect.w / 2;
+      const facing = targetCenterX >= rect.x + rect.w / 2 ? 1 : -1;
+      const shoulderX = rect.x + rect.w * (facing > 0 ? 0.78 : 0.22);
+      const dist = Math.abs(targetCenterX - shoulderX);
+      const dynamicReach = clamp(dist, 48, 220);
       // Xóa đòn cũ của chính fighter nếu còn sót
       giantFists = giantFists.filter((g) => g.ownerId !== f.id);
       giantFists.push({
         ownerId: f.id,
-        facing: targetRect.x + targetRect.w / 2 >= rect.x + rect.w / 2 ? 1 : -1,
+        facing,
         elapsed: 0,
-        riseDur: 0.35,
-        slamDur: 0.60,
+        slamDur: 0.95,
         impactDur: 0.35,
-        targetX: aimX,
-        highY: 32,
+        dynamicReach,
         hasHit: false,
         landed: false,
-        cx: rect.x + rect.w / 2,
-        cy: rect.y + rect.h * 0.45,
+        cx: shoulderX,
+        cy: rect.y + rect.h * 0.42,
         scale: 1.4,
         fistAngle: 0,
       });
-      f.facing = targetRect.x + targetRect.w / 2 >= rect.x + rect.w / 2 ? 1 : -1;
-      addFloatingText(aimX, 46, "PHÌNH TO!", PALETTE.gold);
+      f.facing = facing;
+      addFloatingText(clamp(shoulderX + facing * dynamicReach, 40, LOGIC_W - 40), 48, "PHÌNH TO!", PALETTE.gold);
       return true;
     }
   }
@@ -1466,14 +1467,16 @@
       addFloatingText(f.x + rect.w / 2, rect.y - 12, "BẤM N LẦN 2!", PALETTE.doorPink);
       return true;
     } else {
-      // Saitama: Búng tay — sóng âm knockback mạnh, 7 dmg, choáng 1.5s
+      // Saitama: Búng tay — đường khói sóng âm chạy thẳng, knockback mạnh, 4 dmg, choáng 1.5s
       if (f.skill2Cd > 0) return false;
       f.skill2Cd = char.skills.ultimate.cooldown;
       f.attackAnimTimer = 0.25;
       AudioFX.flick();
+      const ox = f.facing > 0 ? rect.x + rect.w : rect.x;
       sonicWaves.push({
         ownerId: f.id,
-        x: f.facing > 0 ? rect.x + rect.w : rect.x,
+        originX: ox,
+        x: ox,
         y: rect.y + rect.h * 0.45,
         vx: f.facing * 265,
         dir: f.facing,
@@ -1936,7 +1939,7 @@
         }
       }
 
-      if (gf.elapsed >= gf.riseDur + gf.slamDur + gf.impactDur) {
+      if (gf.elapsed >= gf.slamDur + gf.impactDur) {
         giantFists.splice(i, 1);
       }
     }
@@ -2091,7 +2094,7 @@
         previewState.floatingTexts.push({ x: 230, y: 66, text: "-14!", color: PALETTE.coral, life: 0.95 });
         triggerPreviewShake(6.5, 0.22);
       }
-      if (gf.elapsed >= gf.riseDur + gf.slamDur + gf.impactDur) {
+      if (gf.elapsed >= gf.slamDur + gf.impactDur) {
         previewState.giantFist = null;
       }
     }
@@ -2211,57 +2214,49 @@
   }
 
   function computeGiantArmPose(gf, shoulderX, shoulderY, groundY, maxW) {
-    const { elapsed, riseDur, slamDur, impactDur, targetX, highY } = gf;
-    let rawCx = targetX;
-    let rawCy = highY;
+    const { elapsed, slamDur, impactDur, facing, dynamicReach } = gf;
+    let angleDeg = -150;
+    let armLen = dynamicReach;
     let scale = 3.5;
     let canHitMidArc = false;
     let justLanded = false;
     let slamBlend = 0;
 
-    if (elapsed < riseDur) {
-      // Pha 1 (~0.35s): vươn tay từ vai lên cao phía trên targetX & phình to nắm đấm
-      const u = clamp(elapsed / riseDur, 0, 1);
-      const easeOut = 1 - Math.pow(1 - u, 2.2);
-      rawCx = shoulderX + (targetX - shoulderX) * easeOut;
-      rawCy = shoulderY + (highY - shoulderY) * easeOut;
-      scale = 1.3 + 2.2 * easeOut;
-      slamBlend = 0;
-    } else if (elapsed < riseDur + slamDur) {
-      // Pha 2 (~0.60s): đập thẳng từ trên cao xuống mặt đất tại targetX (easeIn vừa phải để kịp né)
-      const u = clamp((elapsed - riseDur) / slamDur, 0, 1);
-      const easeIn = Math.pow(u, 2.0);
-      const targetLandY = groundY - (14 * 3.5) / 2;
-      rawCx = targetX;
-      rawCy = highY + (targetLandY - highY) * easeIn;
-      scale = 3.5;
-      canHitMidArc = u >= 0.4;
-      slamBlend = Math.min(1, u * 1.45);
+    if (elapsed < slamDur) {
+      // Vòng cung liên tục 1 mạch từ -150° qua đỉnh đầu (-90°) tới đập đất (+22°)
+      const u = clamp(elapsed / slamDur, 0, 1);
+      const ease = u * u * (2.2 - 1.2 * u);
+      angleDeg = -150 + 172 * ease;
+      armLen = dynamicReach * (0.58 + 0.42 * Math.min(1, u * 1.35));
+      scale = 1.4 + 2.1 * Math.min(1, u * 1.85);
+      canHitMidArc = u >= 0.52;
+      slamBlend = Math.min(1, Math.max(0, (u - 0.35) / 0.55));
     } else {
-      // Pha 3 (~0.35s): giữ chạm đất tạo chấn động rồi thu tay về vai
-      const u = clamp((elapsed - riseDur - slamDur) / impactDur, 0, 1);
-      const retract = Math.max(0, (u - 0.5) / 0.5);
+      // Chạm đất giữ 0.35s tạo chấn động rồi thu tay về
+      const u = clamp((elapsed - slamDur) / impactDur, 0, 1);
       justLanded = true;
-      const landY = groundY - (14 * 3.5) / 2;
-      rawCx = targetX + (shoulderX - targetX) * retract;
-      rawCy = landY + (shoulderY - landY) * retract;
-      scale = 3.5 * (1 - retract * 0.65);
-      slamBlend = 1 - retract * 0.5;
+      angleDeg = 22;
+      armLen = dynamicReach * (1 - Math.max(0, u - 0.5) * 1.15);
+      scale = 3.5 * (1 - Math.max(0, u - 0.55) * 1.2);
+      slamBlend = 1;
     }
 
+    const rad = (angleDeg * Math.PI) / 180;
+    const rawCx = shoulderX + Math.cos(rad) * armLen * facing;
+    const rawCy = shoulderY + Math.sin(rad) * armLen;
     const halfW = (18 * scale) / 2;
     const halfH = (14 * scale) / 2;
-    const cx = clamp(rawCx, halfW + 8, maxW - halfW - 8);
-    const cy = clamp(rawCy, 18 + halfH * 0.5, groundY - halfH);
 
-    // Xoay nắm đấm mượt từ hướng cánh tay (khi vươn lên) sang chúc thẳng xuống đất (Math.PI) khi đập
+    const cx = clamp(rawCx, halfW + 8, maxW - halfW - 8);
+    const cy = clamp(rawCy, 18 + halfH * 0.45, groundY - halfH);
+
+    // Xoay nắm đấm mượt từ hướng cánh tay sang chúc thẳng mặt khớp ngón tay xuống đất khi nện
     const armAngle = Math.atan2(cy - shoulderY, cx - shoulderX);
-    const wristToKnucklesFromArm = armAngle + Math.PI / 2;
-    // Chuẩn hóa góc lệch ngắn nhất để nội suy mượt không xoay vòng ngược
-    let diff = Math.PI - wristToKnucklesFromArm;
+    const baseAngle = armAngle + Math.PI / 2;
+    let diff = Math.PI - baseAngle;
     while (diff > Math.PI) diff -= Math.PI * 2;
     while (diff < -Math.PI) diff += Math.PI * 2;
-    const fistAngle = wristToKnucklesFromArm + diff * slamBlend;
+    const fistAngle = baseAngle + diff * slamBlend;
 
     return { cx, cy, scale, fistAngle, canHitMidArc, justLanded };
   }
@@ -2303,6 +2298,42 @@
     targetCtx.rotate(fistAngle || 0);
     if (facing < 0) targetCtx.scale(-1, 1);
     drawMatrix(targetCtx, PROP_MATRICES.giantFist, -fistW / 2, -fistH / 2, scale, false, 1);
+    targetCtx.restore();
+  }
+
+  function drawSmokeTrail(targetCtx, sw, time) {
+    const startX = sw.originX ?? sw.x;
+    const endX = sw.x;
+    const leftX = Math.min(startX, endX);
+    const len = Math.abs(endX - startX);
+    const y = Math.round(sw.y);
+
+    targetCtx.save();
+    // Khối khói nền tím nhạt kéo dài thành đường thẳng
+    targetCtx.fillStyle = PALETTE.light;
+    targetCtx.globalAlpha = 0.55;
+    targetCtx.fillRect(Math.round(leftX), y - 5, Math.max(8, Math.round(len)), 10);
+
+    // Lõi trắng / vàng nhạt sáng ở giữa luồng khói
+    targetCtx.fillStyle = "#FFFFFF";
+    targetCtx.globalAlpha = 0.9;
+    targetCtx.fillRect(Math.round(leftX), y - 2, Math.max(8, Math.round(len)), 4);
+
+    // Các cụm khói pixel tản nhẹ dọc đường bay
+    const puffs = Math.max(2, Math.floor(len / 14));
+    for (let i = 0; i <= puffs; i++) {
+      const px = Math.round(leftX + (len * i) / Math.max(1, puffs));
+      const wobble = Math.sin(time * 18 + i * 1.9) * 4;
+      const sz = i === puffs ? 8 : 5 + (i % 3);
+      targetCtx.fillStyle = i % 2 === 0 ? "#FFFFFF" : PALETTE.light;
+      targetCtx.globalAlpha = i === puffs ? 0.95 : 0.65;
+      targetCtx.fillRect(px - Math.floor(sz / 2), Math.round(y + wobble - sz / 2), sz, sz);
+    }
+
+    // Đầu sóng âm vàng nhạt nổi bật
+    targetCtx.fillStyle = PALETTE.gold;
+    targetCtx.globalAlpha = 0.95;
+    targetCtx.fillRect(Math.round(endX - 4), y - 6, 8, 12);
     targetCtx.restore();
   }
 
@@ -2418,16 +2449,9 @@
         drawGiantArmFist(targetCtx, gf, GROUND_Y);
       }
 
-      // Sóng âm Búng tay
+      // Đường khói sóng âm Búng tay chạy thẳng
       for (const sw of sonicWaves) {
-        targetCtx.strokeStyle = PALETTE.gold;
-        targetCtx.lineWidth = 3;
-        targetCtx.beginPath();
-        targetCtx.arc(Math.round(sw.x), Math.round(sw.y), Math.round(sw.r), sw.dir > 0 ? -0.9 : Math.PI - 0.9, sw.dir > 0 ? 0.9 : Math.PI + 0.9);
-        targetCtx.stroke();
-        targetCtx.strokeStyle = "#FFFFFF";
-        targetCtx.lineWidth = 1.5;
-        targetCtx.stroke();
+        drawSmokeTrail(targetCtx, sw, worldTime);
       }
 
       // Particles
@@ -2532,11 +2556,7 @@
     }
 
     for (const sw of previewState.sonicWaves) {
-      pCtx.strokeStyle = PALETTE.gold;
-      pCtx.lineWidth = 3;
-      pCtx.beginPath();
-      pCtx.arc(Math.round(sw.x), Math.round(sw.y), Math.round(sw.r), -0.9, 0.9);
-      pCtx.stroke();
+      drawSmokeTrail(pCtx, sw, worldTime);
     }
 
     for (const pt of previewState.particles) {
