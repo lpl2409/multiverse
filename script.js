@@ -313,7 +313,7 @@
     {
       id: "doraemon",
       name: "Doraemon",
-      universe: "Anime · Tương Lai",
+      universe: "Doraemon",
       role: "Mèo Máy Đa Năng",
       accent: PALETTE.doraBlue,
       speed: 144,
@@ -462,7 +462,7 @@
     {
       id: "saitama",
       name: "Saitama",
-      universe: "Anime · Anh Hùng",
+      universe: "One Punch Man",
       role: "Áo Choàng Hói",
       accent: PALETTE.saitamaYellow,
       speed: 152,
@@ -651,17 +651,14 @@
     tCtx.imageSmoothingEnabled = false;
     tCtx.clearRect(0, 0, targetCanvas.width, targetCanvas.height);
 
-    const cached = assetPixelCache.get(charId);
-    if (cached && cached.ready && cached.canvas && !cached.tainted) {
-      tCtx.drawImage(cached.canvas, 0, 0, targetCanvas.width, targetCanvas.height);
-      return;
-    }
-
-    // Fallback an toàn về sprite pixel chính xác
+    // Vẽ trực tiếp sprite pixel của nhân vật, căn giữa theo tỉ lệ nguyên sắc nét
     const char = getChar(charId);
-    const scale = Math.max(2, Math.floor(targetCanvas.width / 18));
-    const offsetX = Math.floor((targetCanvas.width - 16 * scale) / 2);
-    const offsetY = Math.floor((targetCanvas.height - 14 * scale) / 2);
+    const matrix = char.frames.idle0;
+    const rows = matrix.length;
+    const cols = matrix[0].length;
+    const scale = Math.max(2, Math.floor(Math.min(targetCanvas.width / cols, targetCanvas.height / rows) * 0.88));
+    const offsetX = Math.floor((targetCanvas.width - cols * scale) / 2);
+    const offsetY = Math.floor((targetCanvas.height - rows * scale) / 2);
     drawFighterSprite(tCtx, char, "idle0", offsetX, offsetY, scale, false, false);
   }
 
@@ -2201,7 +2198,7 @@
             targetCtx.fillStyle = PALETTE.gold;
             targetCtx.fillRect(Math.round(stX - 2), Math.round(stY - 2), 4, 4);
           }
-          targetCtx.font = "bold 9px Lucida Console, monospace";
+          targetCtx.font = 'bold 9px "Pixelify Sans", "JetBrains Mono", "Segoe UI", sans-serif';
           targetCtx.textAlign = "center";
           targetCtx.fillStyle = PALETTE.gold;
           targetCtx.fillText(`${f.stunTimer.toFixed(1)}s`, Math.round(rect.x + rect.w / 2), Math.round(rect.y - 14));
@@ -2262,7 +2259,7 @@
       targetCtx.globalAlpha = 1;
 
       // Floating damage/status text
-      targetCtx.font = "bold 10px Lucida Console, monospace";
+      targetCtx.font = 'bold 10px "Pixelify Sans", "JetBrains Mono", "Segoe UI", sans-serif';
       targetCtx.textAlign = "center";
       for (const ft of floatingTexts) {
         targetCtx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
@@ -2366,7 +2363,7 @@
     }
     pCtx.globalAlpha = 1;
 
-    pCtx.font = "bold 11px Lucida Console, monospace";
+    pCtx.font = 'bold 11px "Pixelify Sans", "JetBrains Mono", "Segoe UI", sans-serif';
     pCtx.textAlign = "center";
     for (const ft of previewState.floatingTexts) {
       pCtx.globalAlpha = clamp(ft.life * 1.3, 0, 1);

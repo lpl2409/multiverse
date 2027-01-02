@@ -14,7 +14,8 @@
   --text-light: #D8B4E4;
   --shadow-px: #27233f;
   --panel-bg: rgba(65, 74, 107, 0.9);
-  --font-pixel: "Lucida Console", "Courier New", ui-monospace, monospace;
+  --font-pixel: "Pixelify Sans", "JetBrains Mono", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "JetBrains Mono", "Segoe UI", system-ui, sans-serif;
 }
 
 * {
@@ -32,7 +33,6 @@ html, body {
     radial-gradient(circle at 50% 20%, var(--sky-mid) 0%, var(--sky-dark) 48%, #2d294f 100%);
   color: var(--text-light);
   font-family: var(--font-pixel);
-  -webkit-font-smoothing: none;
   user-select: none;
 }
 
