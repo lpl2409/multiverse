@@ -24,6 +24,13 @@
   padding: 0;
 }
 
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
 html, body {
   width: 100%;
   height: 100%;
@@ -530,12 +537,14 @@ kbd {
   flex: 1;
   background: var(--bg-deep);
   border-color: var(--border-plum);
+  opacity: 0.72;
 }
 
 .tab-btn.active {
   background: var(--sky-violet);
   border-color: var(--gold);
   color: var(--gold);
+  opacity: 1;
 }
 
 .char-grid {
@@ -595,20 +604,24 @@ kbd {
 
 .char-uni {
   font-size: 0.62rem;
-  color: var(--orchid);
+  color: var(--sunset-peach);
   text-transform: uppercase;
+  letter-spacing: 0.08em;
   font-weight: 700;
+  opacity: 0.88;
 }
 
 .char-name {
-  font-size: 0.86rem;
-  font-weight: 900;
-  color: var(--text-light);
+  font-size: 0.9rem;
+  font-weight: 800;
+  color: #ffffff;
 }
 
 .char-title {
-  font-size: 0.66rem;
-  color: var(--gold);
+  font-size: 0.68rem;
+  font-weight: 500;
+  color: var(--text-light);
+  opacity: 0.78;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -649,6 +662,8 @@ kbd {
 .sub-label {
   font-size: 0.72rem;
   color: var(--gold);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
   font-weight: 800;
 }
 
@@ -660,7 +675,8 @@ kbd {
 
 .arena-card {
   padding: 6px 8px;
-  font-size: 0.72rem;
+  font-size: 0.74rem;
+  font-weight: 600;
   background: #2b2646;
   border: 2px solid var(--border-plum);
   color: var(--text-light);
@@ -679,7 +695,7 @@ kbd {
 }
 
 .arena-card.locked {
-  opacity: 0.62;
+  opacity: 0.48;
   cursor: not-allowed;
 }
 
@@ -701,21 +717,25 @@ kbd {
 }
 
 .preview-universe {
-  font-size: 0.65rem;
+  font-size: 0.66rem;
   color: var(--sunset-peach);
+  text-transform: uppercase;
   font-weight: 800;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.1em;
+  opacity: 0.92;
 }
 
 .preview-name {
-  font-size: 1.15rem;
+  font-size: 1.18rem;
   font-weight: 900;
   color: var(--gold);
 }
 
 .preview-role {
   font-size: 0.72rem;
+  font-weight: 500;
   color: var(--text-light);
+  opacity: 0.76;
 }
 
 .preview-canvas-wrap {
@@ -751,15 +771,17 @@ kbd {
   align-items: center;
   gap: 2px;
   padding: 5px 4px;
-  font-size: 0.65rem;
+  font-size: 0.68rem;
   background: var(--bg-deep);
   border-color: var(--pastel);
+  opacity: 0.78;
 }
 
 .skill-btn.active {
   background: var(--sky-violet);
   border-color: var(--gold);
   color: var(--gold);
+  opacity: 1;
 }
 
 .skill-btn-ult {
@@ -772,9 +794,11 @@ kbd {
 }
 
 .preview-desc {
-  font-size: 0.71rem;
-  line-height: 1.35;
+  font-size: 0.72rem;
+  font-weight: 500;
+  line-height: 1.4;
   color: var(--text-light);
+  opacity: 0.86;
   min-height: 30px;
 }
 
