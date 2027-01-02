@@ -39,7 +39,8 @@
   const PREVIEW_H = 168;
   const GROUND_Y = 228;
   const MAX_HP = 100;
-  const GRAVITY = 680;
+  const GRAVITY = 520;
+  const JUMP_BUFFER_DURATION = 0.14;
   const SAVE_KEY = "multiverse_pixel_save_v1";
 
   // === 4 trạng thái cốt lõi theo rules.md ===
@@ -316,8 +317,8 @@
       universe: "Doraemon",
       role: "Mèo Máy Đa Năng",
       accent: PALETTE.doraBlue,
-      speed: 144,
-      jumpPower: 262,
+      speed: 118,
+      jumpPower: 295,
       baseScale: 2.8,
       colors: {
         k: "#27233f", // viền
@@ -335,27 +336,27 @@
         basic: {
           name: "Pháo Đại Bác",
           key: "V",
-          cooldown: 0.25,
+          cooldown: 0.38,
           damage: 7,
-          desc: "Không hồi chiêu (nhịp 0.25s). Bắn đạn khí nén tầm xa gây 7 máu (14 máu nếu có Buff x2 từ Cánh cửa thần kỳ).",
+          desc: "Không hồi chiêu (nhịp 0.38s). Bắn đạn khí nén tầm xa gây 7 máu (14 máu nếu có Buff x2 từ Cánh cửa thần kỳ).",
           color: PALETTE.light,
           type: "cannon",
         },
         special: {
           name: "Đèn Pin Thu Nhỏ",
           key: "B",
-          cooldown: 8.0,
+          cooldown: 4.0,
           damage: 0,
-          desc: "Hồi 8s. Chiếu tia thu nhỏ làm đối thủ nhỏ lại (~60%) và giảm 50% sức mạnh mọi đòn đánh trong 5s.",
+          desc: "Hồi 4s. Chiếu tia thu nhỏ làm đối thủ nhỏ lại (~60%) và giảm 50% sức mạnh mọi đòn đánh trong 5s.",
           color: PALETTE.gold,
           type: "shrink",
         },
         ultimate: {
           name: "Cánh Cửa Thần Kỳ",
           key: "N",
-          cooldown: 9.0,
+          cooldown: 4.5,
           damage: 0,
-          desc: "Bấm 2 lần: Lần 1 tạo cửa hồng mờ di chuyển ngẫu nhiên. Lần 2 dịch chuyển tới cửa & x2 sát thương đòn Pháo kế tiếp (14 máu).",
+          desc: "Hồi 4.5s. Bấm 2 lần: Lần 1 tạo cửa hồng mờ di chuyển ngẫu nhiên. Lần 2 dịch chuyển tới cửa & x2 sát thương đòn Pháo kế tiếp (14 máu).",
           color: PALETTE.doorPink,
           type: "door",
         },
@@ -465,8 +466,8 @@
       universe: "One Punch Man",
       role: "Áo Choàng Hói",
       accent: PALETTE.saitamaYellow,
-      speed: 152,
-      jumpPower: 268,
+      speed: 124,
+      jumpPower: 302,
       baseScale: 2.8,
       colors: {
         k: "#27233f", // viền
@@ -484,27 +485,27 @@
         basic: {
           name: "Đấm",
           key: "V",
-          cooldown: 0.28,
+          cooldown: 0.36,
           damage: 11,
-          desc: "Không hồi chiêu (nhịp 0.28s). Cú đấm cận chiến nhanh, trúng đối thủ mất 11 máu.",
+          desc: "Không hồi chiêu (nhịp 0.36s). Cú đấm cận chiến nhanh, trúng đối thủ mất 11 máu.",
           color: PALETTE.saitamaRed,
           type: "punch",
         },
         special: {
           name: "Phình To",
           key: "B",
-          cooldown: 7.0,
+          cooldown: 3.5,
           damage: 24,
-          desc: "Hồi 7s. Nắm đấm to gấp 5 lần lao từ trên cao đập thẳng xuống mặt đất, rung mạnh & gây 24 máu.",
+          desc: "Hồi 3.5s. Nắm đấm to gấp 5 lần lao từ trên cao đập thẳng xuống mặt đất, rung mạnh & gây 24 máu.",
           color: PALETTE.coral,
           type: "giantFist",
         },
         ultimate: {
           name: "Búng Tay",
           key: "N",
-          cooldown: 9.0,
+          cooldown: 4.5,
           damage: 7,
-          desc: "Hồi 9s. Tạo sóng âm cực mạnh khiến đối thủ văng xa, mất 7 máu và bị CHOÁNG không thể ra chiêu trong 3s.",
+          desc: "Hồi 4.5s. Tạo sóng âm cực mạnh khiến đối thủ văng xa, mất 7 máu và bị CHOÁNG không thể ra chiêu trong 1.5s.",
           color: PALETTE.gold,
           type: "flick",
         },
@@ -1136,6 +1137,7 @@
       blinkTimer: 0,
       stunTimer: 0,
       shrinkTimer: 0,
+      jumpBufferTimer: 0,
       buffDoubleShot: false,
       animTime: 0,
       // Thống kê
@@ -1302,7 +1304,7 @@
         ownerId: f.id,
         x: f.facing > 0 ? rect.x + rect.w + 4 : rect.x - (empowered ? 16 : 10),
         y: rect.y + rect.h * 0.45,
-        vx: f.facing * (empowered ? 295 : 255),
+        vx: f.facing * (empowered ? 240 : 205),
         r: empowered ? 9 : 5.5,
         dmg,
         empowered,
@@ -1427,7 +1429,7 @@
       addFloatingText(f.x + rect.w / 2, rect.y - 12, "BẤM N LẦN 2!", PALETTE.doorPink);
       return true;
     } else {
-      // Saitama: Búng tay — sóng âm knockback mạnh, 7 dmg, choáng 3s
+      // Saitama: Búng tay — sóng âm knockback mạnh, 7 dmg, choáng 1.5s
       if (f.skill2Cd > 0) return false;
       f.skill2Cd = char.skills.ultimate.cooldown;
       f.attackAnimTimer = 0.25;
@@ -1587,13 +1589,17 @@
     const p1 = fighters[0];
     const p2 = fighters[1];
 
-    // P1 kỹ năng: V / B / N
+    // P1 nhảy buffer (W / Space / ↑ khi đấu AI) & kỹ năng: V / B / N
+    if (k === "w" || k === " " || (gameMode === "cpu" && k === "arrowup")) {
+      p1.jumpBufferTimer = JUMP_BUFFER_DURATION;
+    }
     if (k === "v") executeBasic(p1);
     if (k === "b") executeSkill1(p1);
     if (k === "n") executeSkill2(p1);
 
-    // P2 kỹ năng (2P PvP): J / K / L
+    // P2 nhảy buffer (↑) & kỹ năng (2P PvP): J / K / L
     if (gameMode === "pvp") {
+      if (k === "arrowup") p2.jumpBufferTimer = JUMP_BUFFER_DURATION;
       if (k === "j") executeBasic(p2);
       if (k === "k") executeSkill1(p2);
       if (k === "l") executeSkill2(p2);
@@ -1617,10 +1623,8 @@
 
   document.getElementById("tJump").addEventListener("pointerdown", (e) => {
     e.preventDefault();
-    if (state === GAME_STATE.PLAYING && fighters[0].grounded && fighters[0].stunTimer <= 0) {
-      fighters[0].vy = -getChar(fighters[0].charId).jumpPower;
-      fighters[0].grounded = false;
-      AudioFX.jump();
+    if (state === GAME_STATE.PLAYING) {
+      fighters[0].jumpBufferTimer = JUMP_BUFFER_DURATION;
     }
   });
   document.getElementById("tV").addEventListener("pointerdown", (e) => {
@@ -1751,6 +1755,7 @@
       f.blinkTimer = Math.max(0, f.blinkTimer - dt);
       f.stunTimer = Math.max(0, f.stunTimer - dt);
       f.shrinkTimer = Math.max(0, f.shrinkTimer - dt);
+      f.jumpBufferTimer = Math.max(0, f.jumpBufferTimer - dt);
 
       let move = 0;
       let wantJump = false;
@@ -1782,9 +1787,10 @@
         f.vx *= Math.pow(0.08, dt);
       }
 
-      if (wantJump && f.grounded && f.stunTimer <= 0) {
+      if ((wantJump || f.jumpBufferTimer > 0) && f.grounded && f.stunTimer <= 0) {
         f.vy = -ch.jumpPower;
         f.grounded = false;
+        f.jumpBufferTimer = 0;
         AudioFX.jump();
       }
 
@@ -1792,8 +1798,12 @@
       f.x += f.vx * dt;
       f.y += f.vy * dt;
 
-      // Chặn biên an toàn (không xuyên tường/nền)
+      // Chặn biên an toàn (không xuyên tường/nền/trần)
       f.x = clamp(f.x, 8, LOGIC_W - f.baseW - 8);
+      if (f.y < 12) {
+        f.y = 12;
+        if (f.vy < 0) f.vy = 0;
+      }
       if (f.y >= GROUND_Y - f.baseH) {
         f.y = GROUND_Y - f.baseH;
         f.vy = 0;
@@ -1866,7 +1876,7 @@
       }
     }
 
-    // Cập nhật Sóng âm Búng tay (knockback + 7 dmg + choáng 3s)
+    // Cập nhật Sóng âm Búng tay (knockback + 7 dmg + choáng 1.5s)
     for (let i = sonicWaves.length - 1; i >= 0; i--) {
       const sw = sonicWaves[i];
       sw.x += sw.vx * dt;
@@ -1878,9 +1888,9 @@
 
       if (!sw.hit && attacker && target && rectsOverlap(wRect, getFighterRect(target))) {
         sw.hit = true;
-        target.stunTimer = 3.0;
+        target.stunTimer = 1.5;
         const tr = getFighterRect(target);
-        addFloatingText(tr.x + tr.w / 2, tr.y - 18, "CHOÁNG 3s!", PALETTE.gold);
+        addFloatingText(tr.x + tr.w / 2, tr.y - 18, "CHOÁNG 1.5s!", PALETTE.gold);
         applyDamage(attacker, target, 7, sw.dir * 320, -165);
         sonicWaves.splice(i, 1);
       } else if (sw.life <= 0 || sw.x < -30 || sw.x > LOGIC_W + 30) {
@@ -1907,7 +1917,7 @@
 
       if (d.timer <= 0) {
         const owner = fighters.find((f) => f.id === d.ownerId);
-        if (owner) owner.skill2Cd = 5.0; // hết hạn không bấm lần 2
+        if (owner) owner.skill2Cd = 2.5; // hết hạn không bấm lần 2
         spawnParticles(d.x + 14, d.y + 18, PALETTE.doorPink, 8, 55);
         anywhereDoors.splice(i, 1);
       }
@@ -2019,10 +2029,10 @@
       if (!sw.hit && sw.x >= 216) {
         sw.hit = true;
         previewState.dummyOffsetX = 36;
-        previewState.dummyStunTimer = 3.0;
+        previewState.dummyStunTimer = 1.5;
         previewState.dummyFlash = 0.18;
         spawnPreviewParticles(236, 106, PALETTE.gold, 14, 90);
-        previewState.floatingTexts.push({ x: 244, y: 72, text: "-7 · CHOÁNG 3s", color: PALETTE.gold, life: 1.0 });
+        previewState.floatingTexts.push({ x: 244, y: 72, text: "-7 · CHOÁNG 1.5s", color: PALETTE.gold, life: 1.0 });
         triggerPreviewShake(4.2, 0.15);
         previewState.sonicWaves.splice(i, 1);
       }
@@ -2189,7 +2199,7 @@
           targetCtx.strokeRect(Math.round(rect.x - 2), Math.round(rect.y - 2), Math.round(rect.w + 4), Math.round(rect.h + 4));
         }
 
-        // Hiệu ứng Choáng 3s trên đầu
+        // Hiệu ứng Choáng 1.5s trên đầu
         if (f.stunTimer > 0) {
           for (let s = 0; s < 3; s++) {
             const ang = worldTime * 7 + (s * Math.PI * 2) / 3;
@@ -2286,7 +2296,7 @@
     drawBackground(pCtx, PREVIEW_W, PREVIEW_H, pGroundY, worldTime);
     const char = getChar(pickTarget === "p1" ? selectedP1Id : selectedP2Id);
 
-    // Dummy tập luyện (phản ánh thu nhỏ & choáng 3s thật)
+    // Dummy tập luyện (phản ánh thu nhỏ & choáng 1.5s thật)
     const dScale = previewState.dummyScale;
     const dummyW = Math.round(20 * dScale);
     const dummyH = Math.round(36 * dScale);
