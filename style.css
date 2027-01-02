@@ -14,8 +14,8 @@
   --text-light: #D8B4E4;
   --shadow-px: #27233f;
   --panel-bg: rgba(65, 74, 107, 0.9);
-  --font-pixel: "Pixelify Sans", "JetBrains Mono", "Segoe UI", system-ui, sans-serif;
-  --font-ui: "JetBrains Mono", "Segoe UI", system-ui, sans-serif;
+  --font-pixel: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --font-ui: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
 }
 
 * {

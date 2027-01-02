@@ -2198,7 +2198,7 @@
             targetCtx.fillStyle = PALETTE.gold;
             targetCtx.fillRect(Math.round(stX - 2), Math.round(stY - 2), 4, 4);
           }
-          targetCtx.font = 'bold 9px "Pixelify Sans", "JetBrains Mono", "Segoe UI", sans-serif';
+          targetCtx.font = 'bold 9px "Be Vietnam Pro", "Segoe UI", sans-serif';
           targetCtx.textAlign = "center";
           targetCtx.fillStyle = PALETTE.gold;
           targetCtx.fillText(`${f.stunTimer.toFixed(1)}s`, Math.round(rect.x + rect.w / 2), Math.round(rect.y - 14));
@@ -2259,7 +2259,7 @@
       targetCtx.globalAlpha = 1;
 
       // Floating damage/status text
-      targetCtx.font = 'bold 10px "Pixelify Sans", "JetBrains Mono", "Segoe UI", sans-serif';
+      targetCtx.font = 'bold 10px "Be Vietnam Pro", "Segoe UI", sans-serif';
       targetCtx.textAlign = "center";
       for (const ft of floatingTexts) {
         targetCtx.globalAlpha = clamp(ft.life / ft.maxLife, 0, 1);
@@ -2363,7 +2363,7 @@
     }
     pCtx.globalAlpha = 1;
 
-    pCtx.font = 'bold 11px "Pixelify Sans", "JetBrains Mono", "Segoe UI", sans-serif';
+    pCtx.font = 'bold 11px "Be Vietnam Pro", "Segoe UI", sans-serif';
     pCtx.textAlign = "center";
     for (const ft of previewState.floatingTexts) {
       pCtx.globalAlpha = clamp(ft.life * 1.3, 0, 1);
