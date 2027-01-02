@@ -1127,10 +1127,12 @@
       if (playSound) AudioFX.ultimate();
       previewState.giantFist = {
         elapsed: 0,
-        slamDur: 0.95,
+        riseDur: 0.35,
+        slamDur: 0.60,
         impactDur: 0.35,
         facing: 1,
-        reach: 152,
+        targetX: 232,
+        highY: 32,
         hasHit: false,
         landed: false,
       };
@@ -1392,25 +1394,32 @@
       });
       return true;
     } else {
-      // Saitama: Phình to — cánh tay kéo dài + nắm đấm x5 nện theo đường vòng cung chậm (14 dmg)
+      // Saitama: Phình to — vươn tay lên cao & đập thẳng xuống mục tiêu (14 dmg), nối cánh tay từ vai & xoay nắm đấm
       AudioFX.ultimate();
-      f.attackAnimTimer = 1.1;
+      f.attackAnimTimer = 1.3;
+      const targetRect = getFighterRect(target);
+      const maxHalfW = (18 * 3.5) / 2;
+      const aimX = clamp(targetRect.x + targetRect.w / 2, maxHalfW + 8, LOGIC_W - maxHalfW - 8);
       // Xóa đòn cũ của chính fighter nếu còn sót
       giantFists = giantFists.filter((g) => g.ownerId !== f.id);
       giantFists.push({
         ownerId: f.id,
-        facing: f.facing,
+        facing: targetRect.x + targetRect.w / 2 >= rect.x + rect.w / 2 ? 1 : -1,
         elapsed: 0,
-        slamDur: 0.95,
+        riseDur: 0.35,
+        slamDur: 0.60,
         impactDur: 0.35,
-        reach: 112,
+        targetX: aimX,
+        highY: 32,
         hasHit: false,
         landed: false,
         cx: rect.x + rect.w / 2,
         cy: rect.y + rect.h * 0.45,
-        scale: 1.5,
+        scale: 1.4,
+        fistAngle: 0,
       });
-      addFloatingText(rect.x + rect.w / 2, rect.y - 14, "PHÌNH TO!", PALETTE.gold);
+      f.facing = targetRect.x + targetRect.w / 2 >= rect.x + rect.w / 2 ? 1 : -1;
+      addFloatingText(aimX, 46, "PHÌNH TO!", PALETTE.gold);
       return true;
     }
   }
@@ -1876,7 +1885,7 @@
       if (bm.timer <= 0) beams.splice(i, 1);
     }
 
-    // Cập nhật Cánh tay kéo dài + Nắm đấm Phình to (x5) nện theo đường vòng cung của Saitama
+    // Cập nhật Cánh tay kéo dài + Nắm đấm Phình to đập thẳng từ trên cao xuống mục tiêu
     for (let i = giantFists.length - 1; i >= 0; i--) {
       const gf = giantFists[i];
       const attacker = fighters.find((f) => f.id === gf.ownerId);
@@ -1899,12 +1908,13 @@
       gf.cx = pose.cx;
       gf.cy = pose.cy;
       gf.scale = pose.scale;
+      gf.fistAngle = pose.fistAngle;
 
       const fistW = 18 * gf.scale;
       const fistH = 14 * gf.scale;
       const fistRect = { x: gf.cx - fistW / 2, y: gf.cy - fistH / 2, w: fistW, h: fistH };
 
-      // Single-hit khi nắm đấm quét ở nửa cuối vòng cung
+      // Single-hit khi nắm đấm lao xuống trúng đối thủ
       if (!gf.hasHit && target && pose.canHitMidArc && rectsOverlap(fistRect, getFighterRect(target))) {
         gf.hasHit = true;
         applyDamage(attacker, target, 14, gf.facing * 200, -145);
@@ -1926,7 +1936,7 @@
         }
       }
 
-      if (gf.elapsed >= gf.slamDur + gf.impactDur) {
+      if (gf.elapsed >= gf.riseDur + gf.slamDur + gf.impactDur) {
         giantFists.splice(i, 1);
       }
     }
@@ -2069,6 +2079,7 @@
       gf.cx = pose.cx;
       gf.cy = pose.cy;
       gf.scale = pose.scale;
+      gf.fistAngle = pose.fistAngle;
 
       if (pose.justLanded && !gf.landed) {
         gf.landed = true;
@@ -2080,7 +2091,7 @@
         previewState.floatingTexts.push({ x: 230, y: 66, text: "-14!", color: PALETTE.coral, life: 0.95 });
         triggerPreviewShake(6.5, 0.22);
       }
-      if (gf.elapsed >= gf.slamDur + gf.impactDur) {
+      if (gf.elapsed >= gf.riseDur + gf.slamDur + gf.impactDur) {
         previewState.giantFist = null;
       }
     }
@@ -2200,48 +2211,68 @@
   }
 
   function computeGiantArmPose(gf, shoulderX, shoulderY, groundY, maxW) {
-    const { elapsed, slamDur, impactDur, facing, reach } = gf;
-    let angleDeg = -155;
-    let armLen = reach;
-    let scale = 3.2;
+    const { elapsed, riseDur, slamDur, impactDur, targetX, highY } = gf;
+    let rawCx = targetX;
+    let rawCy = highY;
+    let scale = 3.5;
     let canHitMidArc = false;
     let justLanded = false;
+    let slamBlend = 0;
 
-    if (elapsed < slamDur) {
-      // Chạy liên tục một mạch theo 1 cung tròn duy nhất: -155° -> -90° -> +22°
-      const u = clamp(elapsed / slamDur, 0, 1);
-      const ease = u * u * (2.2 - 1.2 * u); // tăng tốc mượt mà, không đảo chiều
-      angleDeg = -155 + 177 * ease;
-      armLen = reach * (0.55 + 0.45 * Math.min(1, u * 1.4));
-      scale = 1.4 + 2.1 * Math.min(1, u * 1.8); // nắm đấm phình to dần ở nửa đầu cung
-      canHitMidArc = u >= 0.55;
+    if (elapsed < riseDur) {
+      // Pha 1 (~0.35s): vươn tay từ vai lên cao phía trên targetX & phình to nắm đấm
+      const u = clamp(elapsed / riseDur, 0, 1);
+      const easeOut = 1 - Math.pow(1 - u, 2.2);
+      rawCx = shoulderX + (targetX - shoulderX) * easeOut;
+      rawCy = shoulderY + (highY - shoulderY) * easeOut;
+      scale = 1.3 + 2.2 * easeOut;
+      slamBlend = 0;
+    } else if (elapsed < riseDur + slamDur) {
+      // Pha 2 (~0.60s): đập thẳng từ trên cao xuống mặt đất tại targetX (easeIn vừa phải để kịp né)
+      const u = clamp((elapsed - riseDur) / slamDur, 0, 1);
+      const easeIn = Math.pow(u, 2.0);
+      const targetLandY = groundY - (14 * 3.5) / 2;
+      rawCx = targetX;
+      rawCy = highY + (targetLandY - highY) * easeIn;
+      scale = 3.5;
+      canHitMidArc = u >= 0.4;
+      slamBlend = Math.min(1, u * 1.45);
     } else {
-      // Chạm đất giữ 0.35s kèm sóng chấn động rồi thu nhẹ về
-      const u = clamp((elapsed - slamDur) / impactDur, 0, 1);
+      // Pha 3 (~0.35s): giữ chạm đất tạo chấn động rồi thu tay về vai
+      const u = clamp((elapsed - riseDur - slamDur) / impactDur, 0, 1);
+      const retract = Math.max(0, (u - 0.5) / 0.5);
       justLanded = true;
-      angleDeg = 22;
-      armLen = reach * (1 - Math.max(0, u - 0.5) * 1.15);
-      scale = 3.5 * (1 - Math.max(0, u - 0.55) * 1.2);
+      const landY = groundY - (14 * 3.5) / 2;
+      rawCx = targetX + (shoulderX - targetX) * retract;
+      rawCy = landY + (shoulderY - landY) * retract;
+      scale = 3.5 * (1 - retract * 0.65);
+      slamBlend = 1 - retract * 0.5;
     }
 
-    const rad = (angleDeg * Math.PI) / 180;
-    const rawCx = shoulderX + Math.cos(rad) * armLen * facing;
-    const rawCy = shoulderY + Math.sin(rad) * armLen;
     const halfW = (18 * scale) / 2;
     const halfH = (14 * scale) / 2;
-
     const cx = clamp(rawCx, halfW + 8, maxW - halfW - 8);
-    const cy = clamp(rawCy, 22 + halfH, groundY - halfH);
-    return { cx, cy, scale, canHitMidArc, justLanded };
+    const cy = clamp(rawCy, 18 + halfH * 0.5, groundY - halfH);
+
+    // Xoay nắm đấm mượt từ hướng cánh tay (khi vươn lên) sang chúc thẳng xuống đất (Math.PI) khi đập
+    const armAngle = Math.atan2(cy - shoulderY, cx - shoulderX);
+    const wristToKnucklesFromArm = armAngle + Math.PI / 2;
+    // Chuẩn hóa góc lệch ngắn nhất để nội suy mượt không xoay vòng ngược
+    let diff = Math.PI - wristToKnucklesFromArm;
+    while (diff > Math.PI) diff -= Math.PI * 2;
+    while (diff < -Math.PI) diff += Math.PI * 2;
+    const fistAngle = wristToKnucklesFromArm + diff * slamBlend;
+
+    return { cx, cy, scale, fistAngle, canHitMidArc, justLanded };
   }
 
   function drawGiantArmFist(targetCtx, gf, groundY) {
     if (gf.sx === undefined) return;
-    const { sx, sy, cx, cy, scale, facing } = gf;
-    const steps = 16;
+    const { sx, sy, cx, cy, scale, facing, fistAngle } = gf;
+    const steps = 18;
     const thickness = Math.max(6, Math.round(scale * 2.5));
 
-    // Cánh tay pixel màu vàng kéo dài từ mép vai tới nắm đấm
+    // Cánh tay pixel màu vàng nối liền từ mép vai tới nắm đấm
     for (let s = 0; s <= steps; s++) {
       const t = s / steps;
       const px = Math.round(sx + (cx - sx) * t - thickness / 2);
@@ -2259,14 +2290,20 @@
       targetCtx.fillRect(px, py + Math.floor(thickness * 0.6), thickness, Math.ceil(thickness * 0.4));
     }
 
-    // Bóng dưới đất khi nắm đấm gần mặt đất
+    // Bóng dưới đất tại vị trí nắm đấm giáng xuống
     const fistW = 18 * scale;
     const fistH = 14 * scale;
-    targetCtx.fillStyle = "rgba(39,35,63,0.4)";
+    targetCtx.fillStyle = "rgba(39,35,63,0.42)";
     targetCtx.fillRect(Math.round(cx - fistW * 0.42), groundY - 3, Math.round(fistW * 0.84), 5);
 
-    // Nắm đấm đỏ pixel chi tiết (4 khớp ngón, ngón cái, cổ tay nối cánh tay vàng)
-    drawMatrix(targetCtx, PROP_MATRICES.giantFist, cx - fistW / 2, cy - fistH / 2, scale, facing < 0, 1);
+    // Xoay bàn tay / nắm đấm đỏ pixel theo nhịp vung (giữ pixel sắc nét)
+    targetCtx.save();
+    targetCtx.imageSmoothingEnabled = false;
+    targetCtx.translate(Math.round(cx), Math.round(cy));
+    targetCtx.rotate(fistAngle || 0);
+    if (facing < 0) targetCtx.scale(-1, 1);
+    drawMatrix(targetCtx, PROP_MATRICES.giantFist, -fistW / 2, -fistH / 2, scale, false, 1);
+    targetCtx.restore();
   }
 
   function drawCannonOnArm(targetCtx, f, rect) {
